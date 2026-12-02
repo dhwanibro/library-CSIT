@@ -1,0 +1,78 @@
+/* Print styles for dashboard PDF export */
+@media print {
+  /* Hide only navigation and buttons */
+  header,
+  nav,
+  .chakra-menu__menu-button,
+  .chakra-menu__menu-list,
+  button[aria-label*="download"],
+  button[aria-label*="Download"],
+  .no-print {
+    display: none !important;
+  }
+
+  /* Show the main dashboard content */
+  main,
+  .chakra-card,
+  .recharts-wrapper,
+  svg,
+  canvas {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Optimize page layout */
+  @page {
+    size: A4;
+    margin: 1cm;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Ensure content fits properly */
+  .chakra-card {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+
+  /* Force colors to print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Optimize charts for print */
+  svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .recharts-wrapper {
+    width: 100% !important;
+  }
+
+  /* Better spacing for print */
+  .chakra-stack {
+    gap: 0.5rem !important;
+  }
+
+  /* Show print-only header */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Add title at top of print */
+  .print-only {
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #2d3748;
+  }
+}

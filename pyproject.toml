@@ -1,0 +1,24 @@
+[project]
+name = "studenttrackingsystem-main"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "dotenv>=0.9.9",
+    "flask>=3.0.0",
+    "flask-cors>=4.0.0",
+    "google-genai>=0.2.0",
+    "matplotlib>=3.9.0",
+    "mcp[cli]>=1.22.0",
+    "mysql-connector-python>=9.5.0",
+    "numpy>=2.0.0",
+    "openpyxl>=3.1.5",
+    "pandas>=2.3.3",
+    "pymysql>=1.1.2",
+    "pyodbc>=5.3.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "schedule>=1.2.2",
+    "sqlalchemy>=2.0.44",
+]

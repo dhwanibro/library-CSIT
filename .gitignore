@@ -1,0 +1,110 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Lock files 
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Testing
+coverage/
+
+# Production
+dist/
+dist-ssr/
+build/
+*.local
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+venv/
+env/
+ENV/
+.venv
+.uv/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+pm2.log
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Vercel
+.vercel/
+
+# Project specific
+/server/Photos/
+/server/generated_pdfs/
+/server/reports/
+/server/excelUploads/
+/font/
+
+# Generated files
+*.pdf
+*.xlsx
+*.xls
+*.csv
+
+# Testing files
+test.*
+*.test.js
+*.spec.js
+
+# Compressed files
+*.gz
+*.zip
+*.tar
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+/ssl/
+
+# Patches
+*.patch
+
+# Environment templates 
+*env_templates*
+
+
+*Testing-file-dev-only*
+
+

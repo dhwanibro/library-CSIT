@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Local copy of Space Grotesk (bundled) so the UI font still loads if Google Fonts is blocked */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('./assets/fonts/SpaceGrotesk-VariableFont_wght.ttf') format('truetype');
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root,
+body {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+}
