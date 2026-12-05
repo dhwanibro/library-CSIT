@@ -15,13 +15,13 @@ So there are two fixes — one on the server, one in the code.
 cd /path/to/library_codebase
 pm2 status                       # is library-backend "online"? probably "errored" or "stopped"
 pm2 logs library-backend --lines 100   # read WHY it stopped (DB password, missing .env, port in use…)
-cd server && npm install         # only if node_modules is missing
+cd backend && npm install         # only if node_modules is missing
 cd .. && ./start-services.sh     # or: pm2 restart library-backend
 pm2 save                         # so it comes back after a reboot
 curl -s http://localhost:3001/api/health    # expect {"api":"ok","db":"ok",...}
 ```
 
-Then confirm Apache proxies `/api` to the same port as `PORT` in `server/.env`, e.g.
+Then confirm Apache proxies `/api` to the same port as `PORT` in `backend/.env`, e.g.
 
 ```apache
 ProxyPass        /api http://127.0.0.1:3001/api
@@ -35,13 +35,13 @@ ProxyPassReverse /api http://127.0.0.1:3001/api
 - `src/config/api.js`: axios rejects HTML replies to `/api` calls with the same friendly message.
 - `src/services/authService.js`: all auth calls (login, codes, 2FA, forgot/reset password, refresh, Google) go
   through the safe helper; emails are trimmed and lower-cased; new `checkServer()`.
-- `server/app.js`: `GET /api/health`; unknown `/api` routes return JSON 404; the error handler always returns
+- `backend/app.js`: `GET /api/health`; unknown `/api` routes return JSON 404; the error handler always returns
   JSON; `unhandledRejection` is logged instead of crashing the process; missing `require('path')` added.
 
 **Redeploy the frontend** — the live bundle (`index-Ch0ozxl0.js`) is older than this code:
 
 ```bash
-cd "Updated frontend code"
+cd frontend
 echo "VITE_API_BASE_URL=https://flamelibraryanalytics.in/api" > .env.production
 npm ci && npm run build      # upload dist/ to the web root
 ```
@@ -74,7 +74,7 @@ Theme lives in `src/theme.js` (one ChakraProvider instead of two).
 4. If nothing matches, it says it doesn't know and gives the library's contact details (no guessing).
 
 To change an answer, edit `src/data/libraryFaq.js`. To add a month to the report, add it to `monthlyReport.json`.
-The Python chatbot (`server/chat_bot`) and the `/api/chat` proxy are untouched; the new UI no longer calls them.
+The Python chatbot (`backend/chat_bot`) and the `/api/chat` proxy are untouched; the new UI no longer calls them.
 
 ## Backup
 
@@ -91,7 +91,7 @@ Any email + any password signs in; nothing is sent anywhere.
 
 | How | Command |
 |---|---|
-| Double-click (Mac) | `Updated frontend code/Start demo.command` → opens http://localhost:4321 |
+| Double-click (Mac) | `frontend/Start demo.command` → opens http://localhost:4321 |
 | Dev server | `npm run demo` |
 | Static build | `npm run build:demo` → `dist-demo/` (relative paths + `#/` URLs, so it works on any static host) |
 | Shareable link | `cd dist-demo && npx vercel --prod` (or drag `dist-demo` onto Netlify Drop) |

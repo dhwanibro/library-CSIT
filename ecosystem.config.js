@@ -6,13 +6,13 @@ module.exports = {
     {
       name: 'library-backend',
       script: './app.js',
-      cwd: './server',
+      cwd: './backend',
       instances: 1,
       exec_mode: 'cluster',
       env: {
         UV_BINARY: '/home/library/.local/bin/uv',
       },
-      env_file: './server/.env',  // Load environment variables from .env file
+      env_file: './backend/.env',  // Load environment variables from .env file
       watch: false,
       max_memory_restart: '500M',
       error_file: '../logs/backend-error.log',
@@ -27,7 +27,7 @@ module.exports = {
       name: 'library-chatbot',
       script: '/home/library/.local/bin/uv',
       args: 'run python gemma_code.py',
-      cwd: './server/chat_bot',
+      cwd: './backend/chat_bot',
       instances: 1,
       exec_mode: 'fork',
       env: {

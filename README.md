@@ -86,10 +86,10 @@ EXIT;
 
 ### 3. Initialize Database Schemas
 
-Run all schema files in the `server/schema_initialization/` folder:
+Run all schema files in the `backend/schema_initialization/` folder:
 
 ```bash
-cd server/schema_initialization
+cd backend/schema_initialization
 
 # Initialize authentication schema (Users, Roles, Settings)
 mysql -u root -p library_db < auth_schema.sql
@@ -108,14 +108,14 @@ mysql -u root -p library_db < library_views_enhanced.sql
 
 #### Server Configuration
 
-Create `.env` file in `server/` directory:
+Create `.env` file in `backend/` directory:
 
 ```bash
-cd server
+cd backend
 cp .env.example .env  # If example exists, otherwise create new
 ```
 
-Edit `server/.env` with your configuration:
+Edit `backend/.env` with your configuration:
 
 ```env
 # Database Configuration
@@ -170,17 +170,17 @@ ESSL_API_KEY=your-api-key
 
 #### Frontend Configuration
 
-Create `.env` file in `Updated frontend code/` directory:
+Create `.env` file in `frontend/` directory:
 
 ```bash
-cd "../Updated frontend code"
+cd ../frontend
 cp .env.example .env  # If example exists
 ```
 
-Edit `Updated frontend code/.env`:
+Edit `frontend/.env`:
 
 ```env
-# Must match PORT in server/.env. The frontend reads VITE_API_BASE_URL (not VITE_API_URL);
+# Must match PORT in backend/.env. The frontend reads VITE_API_BASE_URL (not VITE_API_URL);
 # if it is missing it falls back to http://localhost:3000/api and login fails with
 # "Network error, please check your connection".
 VITE_API_BASE_URL=http://localhost:3001/api
@@ -194,13 +194,13 @@ Restart `npm run dev` after changing `.env` (Vite only reads it at startup).
 
 #### Install Backend Dependencies:
 ```bash
-cd server
+cd backend
 npm install
 ```
 
 #### Install Frontend Dependencies:
 ```bash
-cd "../Updated frontend code"
+cd ../frontend
 npm install
 ```
 
@@ -209,7 +209,7 @@ npm install
 Create the default admin user and roles:
 
 ```bash
-cd server
+cd backend
 node scripts/init-admin.js
 ```
 
@@ -235,7 +235,7 @@ powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 #### Setup Python Virtual Environment:
 
 ```bash
-cd server
+cd backend
 
 # Initialize virtual environment using uv
 uv venv
@@ -254,7 +254,7 @@ uv pip install -r requirements.txt
 **Or using traditional pip:**
 
 ```bash
-cd server
+cd backend
 python -m venv venv
 
 # Activate virtual environment
@@ -284,7 +284,7 @@ Before starting the application, sync library data from your institutional datab
 #### Option 1: Last 24 Hours Sync (Quick Start)
 
 ```bash
-cd server
+cd backend
 python library_sync.py
 ```
 
@@ -293,7 +293,7 @@ This will sync library entry/exit data from the last 24 hours.
 #### Option 2: Historical Data Sync (Custom Date Range)
 
 ```bash
-cd server
+cd backend
 python library_transfer_historical.py
 ```
 
@@ -332,7 +332,7 @@ This will start:
 ### Start Frontend Development Server
 
 ```bash
-cd "Updated frontend code"
+cd frontend
 npm run dev
 ```
 
@@ -423,7 +423,7 @@ http://localhost:4001/api/chat
 The application includes comprehensive test coverage (150 tests):
 
 ```bash
-cd server
+cd backend
 
 # Run all tests
 npm test
@@ -453,7 +453,7 @@ The system includes automated CRON jobs for data synchronization:
 
 To manually trigger sync:
 ```bash
-cd server
+cd backend
 python library_sync.py
 ```
 
@@ -477,7 +477,7 @@ mysql -u root -p library_db -e "SHOW TABLES;"
 lsof -ti:3001 | xargs kill -9  # macOS/Linux
 netstat -ano | findstr :3001   # Windows
 
-# Or change PORT in server/.env
+# Or change PORT in backend/.env
 ```
 
 ### PM2 Process Issues
@@ -503,11 +503,11 @@ uv pip install -r requirements.txt
 
 ```bash
 # Clear and reinstall
-cd server
+cd backend
 rm -rf node_modules package-lock.json
 npm install
 
-cd "../Updated frontend code"
+cd ../frontend
 rm -rf node_modules package-lock.json
 npm install
 ```
@@ -516,7 +516,7 @@ npm install
 
 ```
 StudentTrackingSystem-main/
-├── server/
+├── backend/
 │   ├── schema_initialization/     # Database schema files
 │   ├── config/                    # Database & service configs
 │   ├── controllers/               # API controllers
@@ -531,7 +531,7 @@ StudentTrackingSystem-main/
 │   ├── .env                       # Environment variables
 │   └── package.json               # Node dependencies
 │
-├── Updated frontend code/
+├── frontend/
 │   ├── src/                       # React components
 │   ├── public/                    # Static assets
 │   ├── .env                       # Frontend config
@@ -548,7 +548,7 @@ StudentTrackingSystem-main/
 2. **Environment Variables** - Never commit `.env` files to version control
 3. **JWT Secret** - Use a strong, random JWT_SECRET in production
 4. **Database Passwords** - Use strong passwords for MySQL
-5. **HTTPS** - Enable SSL/TLS in production (certificates in `server/ssl/`)
+5. **HTTPS** - Enable SSL/TLS in production (certificates in `backend/ssl/`)
 6. **Rate Limiting** - Enabled by default for API endpoints
 
 ## Production Deployment
@@ -556,7 +556,7 @@ StudentTrackingSystem-main/
 For production deployment:
 
 1. Set `NODE_ENV=production` in `.env`
-2. Configure SSL certificates in `server/ssl/`
+2. Configure SSL certificates in `backend/ssl/`
 3. Use strong JWT_SECRET
 4. Configure Redis for session management
 5. Enable PM2 auto-restart: `pm2 startup`
@@ -567,9 +567,9 @@ For production deployment:
 
 ## Support & Documentation
 
-- **API Documentation**: See `server/test-coverage-analysis.md` for endpoint details
+- **API Documentation**: See `backend/test-coverage-analysis.md` for endpoint details
 - **Testing Documentation**: See `TESTING_REPORT.md` for testing methodology
-- **Database Schema**: Check `server/schema_initialization/` for schema files
+- **Database Schema**: Check `backend/schema_initialization/` for schema files
 
 
 

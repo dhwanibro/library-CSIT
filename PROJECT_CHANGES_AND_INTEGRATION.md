@@ -1,7 +1,7 @@
 # FLAME Library Analytics: changes, tech stack and backend integration guide
 
 **Last updated:** 2 December 2026
-**Codebase:** `library_codebase/` (frontend in `Updated frontend code/`, API in `server/`)
+**Codebase:** `library_codebase/` (frontend in `frontend/`, API in `backend/`)
 **Original files:** kept in `_backup_before_redesign/` for comparison and rollback
 
 ---
@@ -21,7 +21,7 @@
 
 ## 2. Tech stack
 
-### Frontend (`Updated frontend code/`)
+### Frontend (`frontend/`)
 
 | Layer | Technology | Version | Notes |
 |---|---|---|---|
@@ -36,7 +36,7 @@
 | Excel / PDF | `xlsx` 0.18, `html2pdf.js` | | `xlsx` is also used by the demo's report downloads |
 | Styling | Chakra + Tailwind 3 (only legacy utility classes) | | Space Grotesk font, now bundled locally |
 
-### Backend (`server/`)
+### Backend (`backend/`)
 
 | Layer | Technology | Notes |
 |---|---|---|
@@ -52,9 +52,9 @@
 
 | Job | What it does |
 |---|---|
-| `server/library_sync.py` | Every 10 s, copies punches and the person master from the eSSL attendance server (SQL Server via `pyodbc`) into MySQL |
+| `backend/library_sync.py` | Every 10 s, copies punches and the person master from the eSSL attendance server (SQL Server via `pyodbc`) into MySQL |
 | `library_transfer_historical.py`, `library_cleanup.py`, `library_delete_data.py` | Backfill and maintenance |
-| `server/chat_bot/gemma_code.py` | Old Flask + Gemini chatbot on port 4001. **The new UI no longer calls it** (section 4.4) |
+| `backend/chat_bot/gemma_code.py` | Old Flask + Gemini chatbot on port 4001. **The new UI no longer calls it** (section 4.4) |
 
 ---
 
@@ -67,12 +67,12 @@ On 24 Nov 2026, every request to `https://flamelibraryanalytics.in/api/*` return
 ```bash
 pm2 status
 pm2 logs library-backend --lines 100      # find out why it stopped
-cd server && npm install                    # if node_modules is missing
+cd backend && npm install                    # if node_modules is missing
 cd .. && ./start-services.sh && pm2 save
 curl -s http://localhost:3001/api/health    # expect {"api":"ok","db":"ok"}
 ```
 
-Apache must proxy to the same port as `PORT` in `server/.env`:
+Apache must proxy to the same port as `PORT` in `backend/.env`:
 
 ```apache
 ProxyPass        /api http://127.0.0.1:3001/api
@@ -143,9 +143,9 @@ It costs nothing to run, needs no API key, and reads data only through the same 
 
 | File | | Change |
 |---|---|---|
-| `server/app.js` | ✏️ | `GET /api/health` → `{api, db, time}` (503 if the database is unreachable); a **JSON 404 for unknown `/api` routes** (ADR-0006); an error handler that always returns JSON (400 for a malformed body); `process.on('unhandledRejection')` so one failed promise doesn't take the API down; `require('path')` added (the PDF clean-up job used `path` without importing it) |
+| `backend/app.js` | ✏️ | `GET /api/health` → `{api, db, time}` (503 if the database is unreachable); a **JSON 404 for unknown `/api` routes** (ADR-0006); an error handler that always returns JSON (400 for a malformed body); `process.on('unhandledRejection')` so one failed promise doesn't take the API down; `require('path')` added (the PDF clean-up job used `path` without importing it) |
 
-**Not changed:** controllers, routes, SQL views, the Python sync jobs, `server/chat_bot/` and the `/api/chat` proxy. The proxy is still mounted, but the new UI doesn't call it.
+**Not changed:** controllers, routes, SQL views, the Python sync jobs, `backend/chat_bot/` and the `/api/chat` proxy. The proxy is still mounted, but the new UI doesn't call it.
 **No longer used by the UI:** `src/services/chatbotService.js` and `src/pages/LibraryManagement.jsx`. They're kept for reference and are safe to delete later.
 
 ### 4.5 Demo mode
@@ -190,7 +190,7 @@ In demo mode the dotted arrows are used and nothing leaves the browser. In a nor
 
 ## 6. Running and building
 
-From `Updated frontend code/`:
+From `frontend/`:
 
 | Command | What it does |
 |---|---|
@@ -201,7 +201,7 @@ From `Updated frontend code/`:
 | `npm run build:demo` | static demo build → `dist-demo/` (relative paths, `#/` URLs, so it works on any static host) |
 | `cd dist-demo && npx vercel --prod` | publish the demo |
 
-Environment for the real build: create `Updated frontend code/.env.production`:
+Environment for the real build: create `frontend/.env.production`:
 
 ```env
 VITE_API_BASE_URL=https://flamelibraryanalytics.in/api
@@ -217,7 +217,7 @@ VITE_SERVER_URL=https://flamelibraryanalytics.in
 
 ### 7.1 Bring the existing API up (needed for everything else)
 
-1. On the library server, `server/.env` needs `DB_*` and `LIBRARY_DB_NAME`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `EMAIL_*`, `GOOGLE_*` (with `GOOGLE_REDIRECT_URI=https://flamelibraryanalytics.in/api/auth/google/callback`), `PORT=3001` and `FRONTEND_URL=https://flamelibraryanalytics.in` (see `server/.env.example`).
+1. On the library server, `backend/.env` needs `DB_*` and `LIBRARY_DB_NAME`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `EMAIL_*`, `GOOGLE_*` (with `GOOGLE_REDIRECT_URI=https://flamelibraryanalytics.in/api/auth/google/callback`), `PORT=3001` and `FRONTEND_URL=https://flamelibraryanalytics.in` (see `backend/.env.example`).
 2. Database: run `schema_initialization/auth_schema.sql`, `library_schema.sql`, `database_access_schema.sql` and `library_views_enhanced.sql` (already done on the live server if it worked before).
 3. Start it with `./start-services.sh` → `pm2 save` → `pm2 startup`.
 4. Check: `curl http://localhost:3001/api/health` returns `{"api":"ok","db":"ok"}`.
@@ -227,7 +227,7 @@ VITE_SERVER_URL=https://flamelibraryanalytics.in
 ### 7.2 Switch the frontend from demo to real
 
 ```bash
-cd "Updated frontend code"
+cd frontend
 echo "VITE_API_BASE_URL=https://flamelibraryanalytics.in/api" > .env.production
 npm ci && npm run build          # NOT build:demo
 # copy dist/ to Apache's document root for flamelibraryanalytics.in
@@ -283,7 +283,7 @@ These are designed in A3 but have no data source yet. Each one can be added with
 | **User and role management** (LS-7, US-08/09) | Only Create account | E40–E47 with server-side role checks | New Users & security page |
 
 **Adding a new endpoint end to end:**
-1. Backend: add the route in `server/routes/…` and the controller. Protect it with `validateToken` (not `validateTokenOrInternal` for anything new). Return JSON with an `as_of` time.
+1. Backend: add the route in `backend/routes/…` and the controller. Protect it with `validateToken` (not `validateTokenOrInternal` for anything new). Return JSON with an `as_of` time.
 2. Frontend: add a method to `libraryService.js` (or a new service file).
 3. Demo: add the same path to the `LIBRARY` map in `src/demo/mockApi.js` so the demo keeps working.
 4. UI: use `StatTile` / `Panel`. Pass `error` so failures show "Unavailable".
@@ -293,7 +293,7 @@ These are designed in A3 but have no data source yet. Each one can be added with
 
 | Issue | Where | Fix |
 |---|---|---|
-| CORS allows every origin (the "block" branch still calls `callback(null, true)`) | `server/app.js` | Return an error for origins not on the list |
+| CORS allows every origin (the "block" branch still calls `callback(null, true)`) | `backend/app.js` | Return an error for origins not on the list |
 | The chatbot's internal auth bypass trusts an `X-Internal-Service` header from localhost | `middleware/auth.js` | Remove it if the Python bot is retired; otherwise use a shared secret (NFR-03) |
 | Sourcemaps are shipped in production | `vite.config.js` (`sourcemap: true`) | Set to `false` or `'hidden'` for production builds |
 | Demo build accepts any password | `dist-demo/` | Only ever host it separately (e.g. Vercel), never on the production domain |
@@ -312,4 +312,4 @@ These are designed in A3 but have no data source yet. Each one can be added with
 
 ## 9. Rollback
 
-Original versions of every changed file are in `_backup_before_redesign/` (`frontend_src/`, `server/app.js`, `index.html`, `package.json`, `vite.config.js`). Copy them back to restore the previous behaviour.
+Original versions of every changed file are in `_backup_before_redesign/` (`frontend_src/`, `backend/app.js`, `index.html`, `package.json`, `vite.config.js`). Copy them back to restore the previous behaviour.

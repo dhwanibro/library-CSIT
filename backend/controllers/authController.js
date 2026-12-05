@@ -109,7 +109,7 @@ const sendVerificationEmail = async (email, code) => {
     });
     return true;
   } catch (error) {
-    console.error('❌ Email sending error (check EMAIL_USER / EMAIL_PASS in server/.env):', error);
+    console.error('❌ Email sending error (check EMAIL_USER / EMAIL_PASS in backend/.env):', error);
     return false;
   }
 };
