@@ -94,7 +94,16 @@ const generateVerificationCode = (length = 6) => {
 const normalizeCode = (code) => String(code ?? '').trim().toUpperCase();
 
 // Send verification email
+// Local development without SMTP: AUTH_DEV_LOG_CODES=true prints the code to the server log
+// instead of emailing it. app.js refuses to start with this switch on in production.
+const devLogCodes = () =>
+  String(process.env.AUTH_DEV_LOG_CODES).toLowerCase() === 'true' && process.env.NODE_ENV !== 'production';
+
 const sendVerificationEmail = async (email, code) => {
+  if (devLogCodes()) {
+    console.log(`[dev] verification code for ${email}: ${code}`);
+    return true;
+  }
   try {
     await transporter.sendMail({
       from: `"FLAME STS" <${process.env.EMAIL_USER}>`,
