@@ -11,9 +11,8 @@
 import libraryService from '../libraryService'
 import report from '../../data/monthlyReport.json'
 import { FAQ, LIBRARY_LINKS } from '../../data/libraryFaq'
-import { IS_DEMO } from '../../demo'
 
-const LIVE_SOURCE = IS_DEMO ? 'Live gate data (demo sample)' : 'Live gate data'
+const LIVE_SOURCE = 'Live gate data'
 
 // ---------------------------------------------------------------- text helpers
 const STOP = new Set(

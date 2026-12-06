@@ -1,5 +1,6 @@
 // Login.jsx — W1 (A2 wireframes): clear states for every unhappy path, no raw technical errors
 import { useState, useEffect, useRef } from 'react'
+import PropTypes from 'prop-types'
 import {
   Box,
   Button,
@@ -37,7 +38,6 @@ import {
 } from '@heroicons/react/24/outline'
 import { authService } from '../services/authService'
 import { CONTACT_LINE } from '../config/http'
-import { IS_DEMO } from '../demo'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -113,6 +113,27 @@ function CodeInput({ value, onChange, length = 6, alphanumeric = false }) {
       </PinInput>
     </HStack>
   )
+}
+
+Notice.propTypes = {
+  tone: PropTypes.oneOf(['error', 'server', 'info']),
+  title: PropTypes.node,
+  children: PropTypes.node,
+  action: PropTypes.node,
+}
+PasswordInput.propTypes = {
+  value: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired,
+  placeholder: PropTypes.string,
+  autoComplete: PropTypes.string,
+  onCapsChange: PropTypes.func,
+  id: PropTypes.string,
+}
+CodeInput.propTypes = {
+  value: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired,
+  length: PropTypes.number,
+  alphanumeric: PropTypes.bool,
 }
 
 function BrandPanel() {
@@ -204,7 +225,7 @@ function Login() {
   const qrCanvasRef = useRef(null)
 
   const [step, setStep] = useState('login') // login | verify | 2fa_setup | 2fa | forgot_email | forgot_code | forgot_2fa | forgot_set
-  const [email, setEmail] = useState(IS_DEMO ? 'demo@flame.edu.in' : '')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [twoFACode, setTwoFACode] = useState('')
@@ -507,11 +528,6 @@ function Login() {
           </Text>
 
           <Stack spacing={5}>
-            {IS_DEMO && step === 'login' && (
-              <Notice tone="info" title="Demo version">
-                Runs on generated sample data. Sign in with any email and any password — nothing is sent anywhere.
-              </Notice>
-            )}
             {serverDown && !notice && step === 'login' && (
               <Notice tone="server" title="The server isn’t responding right now">
                 Sign-in may fail until FLAME IT brings it back. You can still try.

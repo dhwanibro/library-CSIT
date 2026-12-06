@@ -2,7 +2,7 @@
 import { load } from '@fingerprintjs/fingerprintjs';
 import { ApiError, fetchJson, friendlyStatusMessage } from '../config/http';
 
-const getApiBaseUrl = () => import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const getApiBaseUrl = () => import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
 
 // Emails are not case-sensitive and stray spaces from copy-paste are removed (A2 · W1 #1).
 // Passwords are left exactly as typed.

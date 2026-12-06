@@ -12,14 +12,11 @@ import {
   HStack,
   Heading,
   Icon,
-  Badge,
-  Tooltip,
 } from '@chakra-ui/react'
 import { Bars3Icon, CalendarDaysIcon } from '@heroicons/react/24/outline'
 import Sidebar from './Sidebar'
 import { findNavItem } from './navigation'
 import ChatWidget from '../assistant/ChatWidget'
-import { IS_DEMO } from '../../demo'
 
 const SIDEBAR_W = '248px'
 
@@ -93,13 +90,6 @@ function Layout() {
             </Box>
           </HStack>
           <HStack spacing={3}>
-          {IS_DEMO && (
-            <Tooltip label="Live and footfall numbers are generated sample data. The Monthly report uses the library's real monthly report. The live version will read the gate and Koha systems." hasArrow>
-              <Badge colorScheme="purple" px={2.5} py={1} borderRadius="full" cursor="help">
-                Demo · sample data
-              </Badge>
-            </Tooltip>
-          )}
           <HStack spacing={2} color="ink.500" fontSize="sm" display={{ base: 'none', sm: 'flex' }}>
             <Icon as={CalendarDaysIcon} boxSize={4} />
             <Text>

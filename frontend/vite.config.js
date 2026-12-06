@@ -7,15 +7,12 @@ export default defineConfig(({ mode }) => {
   // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
   const env = loadEnv(mode, process.cwd(), '')
   
-  const isDemo = mode === 'demo'
   return {
-  // demo build uses relative paths so it can be opened from any folder or static host
-  base: isDemo ? './' : '/',
+  base: '/',
   plugins: [
     react(),
   ],
   build: {
-    outDir: isDemo ? 'dist-demo' : 'dist',
     rollupOptions: {
       output: {
         manualChunks: {
@@ -33,7 +30,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     chunkSizeWarningLimit: 1000,
-    sourcemap: true,
+    sourcemap: false,
     minify: 'terser',
     terserOptions: {
       compress: {

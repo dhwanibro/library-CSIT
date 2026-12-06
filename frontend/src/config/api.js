@@ -4,13 +4,13 @@ import axios from 'axios';
 import { ApiError, friendlyStatusMessage } from './http';
 
 // Get API base URL from environment or use localhost for development
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
 
 // Get WebSocket URL from environment or use localhost for development
-export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL || 'http://localhost:3000';
+export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL || 'http://localhost:3001';
 
 // Get full server URL for file downloads/uploads
-export const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+export const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
 // The server binds every access token to the device id it was issued for and checks it on each
 // request (x-device-id header). authService stores the id in localStorage at login.

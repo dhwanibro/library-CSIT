@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react'
-import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { ChakraProvider, ColorModeScript, Spinner, Center } from '@chakra-ui/react'
 import Layout from './components/layout/Layout'
 import ProtectedRoute from './components/auth/ProtectedRoute'
@@ -7,10 +7,6 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import { authService } from './services/authService'
 import theme from './theme'
-import { IS_DEMO } from './demo'
-
-// The demo build uses hash URLs (#/reports) so it works from any static host or folder
-const Router = IS_DEMO ? HashRouter : BrowserRouter
 
 const Overview = lazy(() => import('./pages/Overview'))
 const LiveData = lazy(() => import('./pages/library/LiveData'))

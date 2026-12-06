@@ -45,7 +45,7 @@ const CreateAccount = () => {
     setLoading(true);
 
     try {
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
       // getAuthHeaders adds the bearer token and the x-device-id the server checks it against
       const response = await fetch(`${API_BASE_URL}/auth/create-account`, {
         method: 'POST',
