@@ -1,0 +1,211 @@
+# FLAME Library Analytics: what's done and what's next
+
+**Status as of:** 6 December 2026
+**Live site:** https://flamelibraryanalytics.in (still running the old version)
+**Code:** `library_codebase`, branch `feat/postgres-real-data` (not yet merged or deployed)
+
+---
+
+## In short
+
+The dashboard has been rebuilt and is ready to go live, but it needs the library server set up first. It now has a cleaner design, a free library assistant, the monthly report as a web page, and a hardened backend on PostgreSQL that shows **only real data**. Everything passes its tests and works end to end on a local machine.
+
+Two things block going live:
+
+1. **The new version has to be installed on the library server** (FLAME IT).
+2. **The new version needs access to the eSSL gate system**, which is where the footfall data comes from. The credentials haven't been provided yet.
+
+---
+
+## 1. What has been done
+
+### Login error fixed
+- **Cause:** the librarian's login failed because the API server behind the site was down, and the old login page showed a raw technical error when that happened.
+- **Fix:** the login page now explains every failure in plain English ("server unavailable, try again", who to contact). It also has a Caps Lock warning, show/hide password, and protection against double submits.
+
+### New design
+- The old single page with tabs is replaced by six pages in a sidebar layout: **Overview, Live now, Footfall analytics, Monthly report, Assistant, Resources**.
+- **Overview** shows:
+  - how many people are inside right now and how many entered today
+  - unique visitors and average stay
+  - today's entries by hour, compared with the same weekday over the last 4 weeks
+  - which batches are inside
+  - monthly figures with year-on-year change
+- A tile whose data fails to load says **"Unavailable · Retry"** instead of showing a misleading 0.
+
+### Library assistant (free, no API key)
+- It replaces the old paid Gemini chatbot.
+- It answers questions from the librarian's FAQ (29 questions), the monthly report, and live data ("how many people are inside?", "peak hour today").
+- When it doesn't know, it says so and gives the library's contact details instead of guessing.
+
+### Librarian's material integrated
+- **Monthly report spreadsheet:** now an interactive web page covering 146 months (Aug 2014 – Sep 2026): collection, subjects, daily users, circulation and time spent.
+- **FAQ:** powers the assistant.
+- **OPAC, live circulation and library website links:** on the Resources page and as Overview quick links.
+
+### Temporary demo (now retired)
+- A demo version that ran on sample data was published on Vercel so the library could see the design before the real systems were connected.
+- It has now been **removed from the code**. The live link should be taken down (see step 8).
+
+### Backend moved to PostgreSQL, real data only
+- **Database:** MySQL is replaced with PostgreSQL. The database is created by one script and versioned migrations, so it can be rebuilt the same way every time.
+- **Visit logic:** visits are now built inside the database:
+  - a re-entry closes the previous visit
+  - late exit punches are matched to the visit they belong to
+  - visits still open after the 02:00 closing time are flagged
+- **No made-up numbers:** every mock, random or hard-coded fallback is removed, so every number on screen comes from the database.
+- **Monthly report:** now stored in the database and served by the API.
+- **Reports:** Excel and PDF reports are previewed on screen before downloading. Two PDF bugs are fixed: wrong hourly data, and gender figures that only covered live data.
+- **Data sync jobs** (eSSL → database, past-data backfill, maintenance) are rewritten for PostgreSQL.
+
+### Security hardening
+- **CORS:** only the library's own site can call the API (before, any website could).
+- **Removed** the old chatbot proxy and a login bypass it relied on.
+- **Errors** never reveal database details.
+- **Bad requests are rejected:** invalid dates, months, batches and other filters get a clear "bad request" reply.
+- **Source maps** are no longer shipped to browsers.
+
+### Testing
+- **84 automated tests pass:** 73 backend, 7 frontend and 4 sync tests.
+- **A full local run confirmed:**
+  - every API endpoint works with a real login
+  - no page shows errors
+  - the dashboard's counts match the database exactly
+  - Excel and PDF downloads work
+
+---
+
+## 2. Where things stand
+
+| Part | Status |
+|---|---|
+| New design, assistant, monthly report page | ✅ Done |
+| PostgreSQL backend and real-data frontend | ✅ Done and tested locally |
+| Security fixes | ✅ Done |
+| Documentation (setup, API, integration guide) | ✅ Done |
+| Installed on the library server | ⏳ Not started (FLAME IT) |
+| eSSL gate data connection | ⏳ Waiting for credentials |
+| Past footfall data in the new database | ⏳ Not started |
+| Live on flamelibraryanalytics.in | ⏳ After the steps below |
+| Old Vercel demo link | ⚠️ Still online; take it down |
+
+---
+
+## 3. Next steps, in order
+
+### Step 1 · Review and merge the code
+**Who:** project team
+- Review branch `feat/postgres-real-data`, then merge it into `main` and push to GitHub.
+- **Done when:** `main` on GitHub has the PostgreSQL version.
+
+### Step 2 · Prepare the library server
+**Who:** FLAME IT
+- Install:
+  - PostgreSQL 17
+  - Node.js 22
+  - `uv` (Python 3.11)
+  - Microsoft ODBC Driver 18 for SQL Server
+  - PM2
+- **Done when:** `psql --version`, `node --version`, `uv --version` and `pm2 --version` all work on the server.
+
+### Step 3 · Create the database and configuration
+**Who:** FLAME IT, with the project team
+1. Copy `backend/.env.example` to `backend/.env` and fill it in.
+   - Generate new random values for `JWT_SECRET` and `TOKEN_ENCRYPTION_KEY`.
+   - Set `AUTH_DEV_LOG_CODES=false`.
+   - Set `FRONTEND_URL=https://flamelibraryanalytics.in`.
+2. Fill in the email settings (`EMAIL_USER`, `EMAIL_PASS`). Login codes are sent by email, so **login won't work without them**.
+3. Run `bash backend/scripts/setup_postgres.sh` (needs sudo).
+4. In `backend/`, run `npm ci`, then `npm run db:migrate`, then `npm run import:monthly-report`, then `npm run init-admin`.
+5. **Do not** run `npm run seed:dev` on the server. It generates sample data for development only.
+
+**Done when:** `curl http://localhost:3001/api/health` returns `{"api":"ok","db":"ok"}`.
+
+### Step 4 · Connect to the eSSL gate system
+**Who:** FLAME IT / eSSL vendor, then the project team
+1. Get a **read-only** login to the eSSL SQL Server. It needs:
+   - host
+   - port (usually 1433)
+   - database name
+   - user and password
+2. Make sure the library server can reach the eSSL server on that port.
+3. Put the details in the `ESSL_*` lines of `backend/.env`.
+4. Test one cycle: `uv run python backend/sync/library_sync.py --once`.
+5. If it works, start it permanently: `pm2 start ecosystem.config.js --only library-sync`.
+
+**Done when:** someone walks through the gate and appears on the Live page within a minute.
+
+> This step has **not been tested against the real eSSL system yet**, because the credentials don't exist. Expect a small amount of fixing here.
+
+### Step 5 · Bring in past footfall data
+**Who:** project team
+- **Option A (preferred, if eSSL keeps history):**
+  `uv run python backend/sync/historical_backfill.py --from <first day wanted> --to <yesterday>`
+- **Option B:** copy the old MySQL tables across. The steps are in PROJECT_CHANGES_AND_INTEGRATION.md, section 7.1, step 7.
+
+**Done when:** the Footfall analytics page shows past months.
+
+### Step 6 · Go live
+**Who:** FLAME IT
+1. Build the site: in `frontend/`, set `VITE_API_BASE_URL=https://flamelibraryanalytics.in/api` in `.env.production`, then run `npm ci && npm run build`.
+2. Copy `dist/` to Apache's document root.
+3. Apache settings:
+   - proxy `/api` to `http://127.0.0.1:3001/api`
+   - send every other path to `index.html` (the exact config is in PROJECT_CHANGES_AND_INTEGRATION.md, section 7.2)
+4. Run `./start-services.sh`, then `pm2 save` and `pm2 startup`, so it restarts after a reboot.
+
+**Done when:** the librarian can log in at flamelibraryanalytics.in and every page shows data.
+
+### Step 7 · Check the numbers with the library
+**Who:** library staff, with the project team
+1. Pick one day and compare the dashboard's entries and unique visitors with the eSSL system's own report.
+2. Check one month on the Monthly report page against the original spreadsheet.
+3. Confirm what "students spending more than 3 hours" means. In the source spreadsheet it is sometimes higher than "more than 2 hours", which shouldn't be possible.
+
+**Done when:** the library agrees the figures are right.
+
+### Step 8 · Clean up
+**Who:** project team
+- Take down the Vercel demo (`dist-demo-bice-seven.vercel.app`). It accepts any password.
+- Delete the leftover files in the Mac repo's `.git/` folder whose names start with `stale-`, plus `.git/postgres-real-data.bundle`. They're harmless.
+- Set up a nightly database backup, for example `pg_dump -Fc library_db > backup.dump` in a cron job.
+
+---
+
+## 4. What we need, and from whom
+
+| Need | From | Blocks |
+|---|---|---|
+| Server access and someone to install the software | FLAME IT | Steps 2, 3, 6 |
+| Read-only eSSL database login and network access to it | FLAME IT / eSSL vendor | Step 4 (live data) |
+| Email account (app password) for sending login codes | FLAME IT | Login on the live site |
+| Whether eSSL keeps past punches, and from what date | eSSL vendor | Step 5 |
+| A day of eSSL figures to compare against | Library | Step 7 |
+| Meaning of the "more than 3 hours" figure | Library | Step 7 |
+
+---
+
+## 5. Later: features that need new work
+
+These come from the A3 design. None of them blocks going live.
+
+| Feature | What it needs |
+|---|---|
+| Books issued and returned today | Access to the Koha library system (API or read-only database); the live circulation system credentials are still pending |
+| Book availability in the assistant | Koha catalogue search |
+| Monthly report updated automatically | A nightly job that builds new months from the gate data |
+| Gate device status and alerts | A device list and a monitoring job |
+| Footfall forecast | A nightly forecasting job |
+| User and role management | New admin pages and API |
+| Code tidy-up | About 160 existing lint warnings in older pages (they don't affect the site) |
+
+---
+
+## 6. Where to find the details
+
+| Document | For |
+|---|---|
+| `README.md` | Setup, commands, API list, troubleshooting |
+| `PROJECT_CHANGES_AND_INTEGRATION.md` | Every change from the original code, tech stack, server and Apache setup, endpoint contract |
+| `LOGIN_FIX_AND_REDESIGN.md` | The login fix and the redesign |
+| `backend/.env.example` | Every setting, explained |
