@@ -1,0 +1,16 @@
+# Runtime for the library backend. Code and node_modules are bind-mounted from the checkout, so the image holds
+# only Node (same version as the host), Python for the Excel/PDF generators, and a `uv` shim.
+FROM docker.io/library/ubuntu:22.04
+ARG NODE_VERSION=22.17.1
+ENV DEBIAN_FRONTEND=noninteractive
+COPY node.tar.xz SHASUMS256.txt /tmp/
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata xz-utils python3 python3-pip \
+ && cd /tmp && grep " node-v${NODE_VERSION}-linux-x64.tar.xz\$" SHASUMS256.txt | sed "s/node-v${NODE_VERSION}-linux-x64.tar.xz/node.tar.xz/" | sha256sum -c - \
+ && tar -xJf node.tar.xz -C /usr/local --strip-components=1 --exclude='*/include' --exclude='*/share' \
+ && rm -f node.tar.xz SHASUMS256.txt \
+ && pip3 install --no-cache-dir openpyxl matplotlib numpy \
+ && rm -rf /var/lib/apt/lists/*
+# The controllers call `$UV_BINARY run python3 script.py ...`; inside the container that is just python3.
+RUN printf '#!/bin/sh\n[ "$1" = run ] && shift\nexec "$@"\n' > /usr/local/bin/uv && chmod 755 /usr/local/bin/uv
+USER 1000:1000
