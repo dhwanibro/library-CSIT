@@ -374,7 +374,9 @@ class LibraryService {
         params = new URLSearchParams(yearOrFilters);
       } else {
         // Otherwise, use year-based query
-        params = new URLSearchParams({ year: yearOrFilters, ...additionalFilters });
+        params = new URLSearchParams(
+          Object.entries({ year: yearOrFilters, ...additionalFilters }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+        );
       }
       
       const resp = await axios.get(`${API_BASE_URL}/library/monthly-trend?${params}`, {
@@ -665,6 +667,24 @@ class LibraryService {
    * 
    * Returns: Database access count(s)
    */
+  /**
+   * Every section of the report preview, computed by the API from real data
+   * GET /api/library/report-preview?startDate&endDate&batch&gender
+   */
+  async getReportPreview(filters = {}) {
+    try {
+      const params = new URLSearchParams(
+        Object.entries(filters).filter(([k, v]) => v && k !== 'filterType' && v !== 'all')
+      );
+      const resp = await axios.get(`${API_BASE_URL}/library/report-preview?${params}`, {
+        headers: this.getAuthHeaders()
+      });
+      return resp.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.message || err.message || 'Failed to load the report preview');
+    }
+  }
+
   async getDatabaseAccess(params) {
     try {
       const queryParams = new URLSearchParams(

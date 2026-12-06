@@ -51,7 +51,8 @@ function FootfallAnalytics({
   selectedDate,
   selectedBatch,
   selectedGender,
-  months
+  months,
+  reportFilters,
 }) {
   const bgColor = useColorModeValue('white', 'gray.800');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
@@ -62,7 +63,6 @@ function FootfallAnalytics({
 
   const { isOpen: isReportOpen, onOpen: onReportOpen, onClose: onReportClose } = useDisclosure();
   const [reportType, setReportType] = useState('');
-  const [reportMonth, setReportMonth] = useState({ month: 'October', year: '2025' });
 
   console.log('📋 FootfallAnalytics received props:', { 
     topUsersCount: topUsersData?.length,
@@ -100,18 +100,7 @@ function FootfallAnalytics({
         avgDurationMinutes: parseFloat(user.avg_duration_per_visit || user.avg_duration_minutes || 0),
         color: colorScheme[idx] || 'gray'
       }))
-    : [
-        { name: 'Rahul Kumar', rollNo: 'UG2-2023-045', batch: 'UG2', duration: '156h 23m', visits: 87, avgDurationMinutes: 107, color: 'gold' },
-        { name: 'Ananya Singh', rollNo: 'UG1-2024-012', batch: 'UG1', duration: '142h 15m', visits: 79, avgDurationMinutes: 108, color: 'silver' },
-        { name: 'Arjun Mehta', rollNo: 'UG3-2022-089', batch: 'UG3', duration: '138h 47m', visits: 76, avgDurationMinutes: 109, color: 'bronze' },
-        { name: 'Priya Sharma', rollNo: 'PG1-2023-023', batch: 'PG1', duration: '134h 32m', visits: 74, avgDurationMinutes: 109, color: 'blue' },
-        { name: 'Vikram Reddy', rollNo: 'UG4-2021-056', batch: 'UG4', duration: '129h 8m', visits: 71, avgDurationMinutes: 109, color: 'green' },
-        { name: 'Sneha Patel', rollNo: 'UG2-2023-034', batch: 'UG2', duration: '125h 54m', visits: 68, avgDurationMinutes: 110, color: 'purple' },
-        { name: 'Karthik Raj', rollNo: 'PG2-2023-015', batch: 'PG2', duration: '121h 19m', visits: 65, avgDurationMinutes: 112, color: 'orange' },
-        { name: 'Divya Menon', rollNo: 'UG1-2024-078', batch: 'UG1', duration: '118h 41m', visits: 63, avgDurationMinutes: 112, color: 'pink' },
-        { name: 'Aditya Verma', rollNo: 'PHD-2020-007', batch: 'PHD', duration: '115h 27m', visits: 60, avgDurationMinutes: 115, color: 'cyan' },
-        { name: 'Neha Gupta', rollNo: 'UG3-2022-091', batch: 'UG3', duration: '112h 5m', visits: 58, avgDurationMinutes: 116, color: 'teal' },
-      ];
+    : [];
 
   // Process duration data - ALWAYS show all buckets
   const allDurationBuckets = [
@@ -139,22 +128,8 @@ function FootfallAnalytics({
   console.log('⏱️ Stay Duration Data:', stayDurationData);
   console.log('📊 Raw Duration Data from API:', durationData);
 
+  // Opens the report preview for exactly the filters the dashboard is showing
   const handleDownloadReport = (format) => {
-    let month = 'October';
-    let year = '2025';
-    
-    if (selectedMonth && selectedYear) {
-      const monthName = months.find(m => m.value === selectedMonth)?.label || 'October';
-      month = monthName;
-      year = selectedYear;
-    } else if (selectedDate) {
-      const date = new Date(selectedDate);
-      month = date.toLocaleString('default', { month: 'long' });
-      year = date.getFullYear().toString();
-    }
-    
-    setReportMonth({ month, year });
-    
     if (format === 'Excel Full Data') {
       setReportType('excel-full');
     } else if (format === 'Excel Summary') {
@@ -337,6 +312,13 @@ function FootfallAnalytics({
                 </Tr>
               </Thead>
               <Tbody>
+                {displayTopUsers.length === 0 && (
+                  <Tr>
+                    <Td colSpan={6} textAlign="center" color="gray.500" fontSize="sm" py={6}>
+                      No visits recorded for this period.
+                    </Td>
+                  </Tr>
+                )}
                 {displayTopUsers.map((user, idx) => (
                   <Tr 
                     key={idx} 
@@ -447,7 +429,7 @@ function FootfallAnalytics({
         isOpen={isReportOpen}
         onClose={onReportClose}
         reportType={reportType}
-        monthData={reportMonth}
+        filters={reportFilters}
       />
     </>
   );

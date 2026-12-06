@@ -3,13 +3,14 @@
 //
 //  1. Live-data intents ("how many people are inside?") are answered from the existing
 //     /api/library endpoints with the signed-in user's token (read-only).
-//  2. Collection / monthly-usage questions are answered from the library's monthly report data.
+//  2. Collection / monthly-usage questions are answered from the library's monthly report
+//     (GET /api/reports/monthly, fetched once per session).
 //  3. Everything else is matched against the library FAQ with BM25 keyword ranking.
 //  4. If nothing matches confidently, it says so and offers related questions + who to contact
 //     (A1 US-12: "says when it cannot answer rather than guessing").
 
 import libraryService from '../libraryService'
-import report from '../../data/monthlyReport.json'
+import { getReport } from '../../hooks/useMonthlyReport'
 import { FAQ, LIBRARY_LINKS } from '../../data/libraryFaq'
 
 const LIVE_SOURCE = 'Live gate data'
@@ -94,11 +95,12 @@ const monthLabel = (ym) => {
   return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
 }
 const fmt = (n, d = 0) => (n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: 0 }))
-const lastIndex = report.months.length - 1
-const seriesByKey = (group, key) => report[group].find((s) => s.key === key)?.values || []
+const lastOf = (report) => report.months.length - 1
+const seriesByKey = (report, group, key) => report[group].find((s) => s.key === key)?.values || []
 
-function pickMonthIndex(text) {
+function pickMonthIndex(report, text) {
   const t = text.toLowerCase()
+  const lastIndex = lastOf(report)
   if (/last month|previous month/.test(t)) return lastIndex
   const m = MONTHS.findIndex((name) => t.includes(name) || new RegExp(`\\b${name.slice(0, 3)}\\b`).test(t))
   if (m === -1) return lastIndex
@@ -176,8 +178,11 @@ const INTENTS = [
   },
   {
     id: 'collection-subject',
-    test: (t) => /(book|books|titles?|volumes?|collection)/.test(t) && report.subjects.some((s) => t.includes(s.label.toLowerCase().split(/[ ,&]/)[0])),
-    run: (t) => {
+    needsReport: true,
+    test: (t, report) =>
+      /(book|books|titles?|volumes?|collection)/.test(t) && !!report && report.subjects.some((s) => t.includes(s.label.toLowerCase().split(/[ ,&]/)[0])),
+    run: (t, report) => {
+      const lastIndex = lastOf(report)
       const s = report.subjects.find((x) => t.includes(x.label.toLowerCase().split(/[ ,&]/)[0]))
       return reply(`The library has **${fmt(s.values[lastIndex])}** books in **${s.classNo} · ${s.label}** (Dewey class), as of ${monthLabel(report.months[lastIndex])}.`, {
         source: 'Monthly library report',
@@ -189,8 +194,10 @@ const INTENTS = [
     test: (t) =>
       !/(borrow|can (i|a|we|students?|faculty|staff)|loan|issue|lend|take home|reserve)/.test(t) &&
       (/(how many|total|number of|size of|count).*(books|volumes|titles|collection|journals|magazines|newspapers|dvds?|project reports)/.test(t) || /(collection size|total books)/.test(t)),
-    run: () => {
-      const v = (k) => fmt(seriesByKey('collection', k)[lastIndex])
+    needsReport: true,
+    run: (t, report) => {
+      const lastIndex = lastOf(report)
+      const v = (k) => fmt(seriesByKey(report, 'collection', k)[lastIndex])
       return reply(
         `As of **${monthLabel(report.months[lastIndex])}** the collection has:\n- **${v('titles')} titles** (${v('volumes')} volumes / copies)\n- ${v('journals')} journals, ${v('magazines')} magazines, ${v('newspapers')} newspapers\n- ${v('cd_dvdrom_s')} CD/DVD-ROMs and ${v('project_reports')} project reports`,
         { source: 'Monthly library report' },
@@ -202,9 +209,10 @@ const INTENTS = [
     test: (t) =>
       /(footfall|users|visitors|usage|issued|returned|unique|per day|daily average|faculty|students?)/.test(t) &&
       (/(month|last month|monthly|per day|average)/.test(t) || MONTHS.some((m) => t.includes(m))),
-    run: (t) => {
-      const i = pickMonthIndex(t)
-      const u = (k, d = 0) => fmt(seriesByKey('usage', k)[i], d)
+    needsReport: true,
+    run: (t, report) => {
+      const i = pickMonthIndex(report, t)
+      const u = (k, d = 0) => fmt(seriesByKey(report, 'usage', k)[i], d)
       return reply(
         `**${monthLabel(report.months[i])}** at a glance:\n- Users per day: **${u('users_per_day')}** (students ${u('students_per_day')}, faculty ${u('faculty_per_day', 1)}, staff ${u('staff_per_day', 1)})\n- Unique users in the month: **${u('unique_users_during_the_month')}** (${u('unique_students_during_the_month')} students, ${u('unique_faculty_during_the_month')} faculty)\n- Items issued per day: **${u('library_items_issued_per_day', 1)}**, returned per day: ${u('library_items_returned_per_day', 1)}\n- Students staying 3+ hours a day: ${u('students_spending_more_than_3_hour_per_day')}`,
         { source: 'Monthly library report' },
@@ -231,10 +239,15 @@ export async function answer(question) {
   if (!raw) return reply('Type a question and I’ll do my best to help.')
   const t = raw.toLowerCase().replace(/[?!.]+$/g, '')
 
-  const intent = INTENTS.find((i) => i.test(t))
+  // The monthly report is loaded once per session (shared cache); questions still work without it
+  const report = await getReport().catch(() => null)
+  const intent = INTENTS.find((i) => i.test(t, report))
   if (intent) {
+    if (intent.needsReport && !report) {
+      return reply('I couldn’t load the monthly report just now. Please try again in a minute, or open **Monthly report** in the sidebar.', { kind: 'error' })
+    }
     try {
-      return await intent.run(t)
+      return await intent.run(t, report)
     } catch (err) {
       return reply(
         `I couldn’t fetch the live numbers just now (${err.message || 'server not responding'}). Please try again in a minute — or open **Live now** in the sidebar.`,

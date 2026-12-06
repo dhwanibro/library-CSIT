@@ -1,5 +1,6 @@
 // Overview — W2 (A2): the questions the library asks most, with zero clicks after login.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import PropTypes from 'prop-types'
 import { Link as RouterLink } from 'react-router-dom'
 import {
   Badge,
@@ -36,7 +37,8 @@ import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, Tooltip as ChartTooltip, 
 import libraryService from '../services/libraryService'
 import { authService } from '../services/authService'
 import StatTile, { Panel, PanelHeader } from '../components/common/StatTile'
-import { report, LAST, monthLabel, series, fmt, pctChange } from '../data/reportHelpers'
+import { lastIndex, seriesOf, sameMonthLastYear, monthLabel, fmt, pctChange } from '../data/reportHelpers'
+import { useMonthlyReport } from '../hooks/useMonthlyReport'
 import { LIBRARY_LINKS } from '../data/libraryFaq'
 
 const REFRESH_MS = 30 * 1000
@@ -103,6 +105,8 @@ function Trend({ value, suffix = 'vs same month last year' }) {
   )
 }
 
+Trend.propTypes = { value: PropTypes.number, suffix: PropTypes.string }
+
 function Overview() {
   const user = authService.getCurrentUser()
   const [occ, loadOcc] = useLive(useCallback(() => libraryService.getLiveOccupancy(), []))
@@ -163,14 +167,17 @@ function Overview() {
   const batchRows = Array.isArray(batches.data) ? batches.data.slice(0, 6) : []
   const batchMax = Math.max(1, ...batchRows.map((b) => Number(b.total_count) || 0))
 
-  // Monthly report (latest month in the library's report)
-  const m = report.months[LAST]
-  const lastYearIdx = report.months.indexOf(`${Number(m.slice(0, 4)) - 1}${m.slice(4)}`)
-  const usersPerDay = series('usage', 'users_per_day')
-  const uniqueUsers = series('usage', 'unique_users_during_the_month')
-  const issuedPerDay = series('usage', 'library_items_issued_per_day')
-  const titles = series('collection', 'titles')[LAST]
-  const volumes = series('collection', 'volumes')[LAST]
+  // Monthly report (latest month the library has reported), from GET /api/reports/monthly
+  const { report, loading: reportLoading, error: reportError, reload: reloadReport } = useMonthlyReport()
+  const LAST = lastIndex(report)
+  const m = report?.months?.[LAST]
+  const lastYearIdx = sameMonthLastYear(report, LAST)
+  const usersPerDay = seriesOf(report, 'usage', 'users_per_day')
+  const uniqueUsers = seriesOf(report, 'usage', 'unique_users_during_the_month')
+  const issuedPerDay = seriesOf(report, 'usage', 'library_items_issued_per_day')
+  const titles = seriesOf(report, 'collection', 'titles')[LAST]
+  const volumes = seriesOf(report, 'collection', 'volumes')[LAST]
+  const reportTile = { loading: reportLoading && !report, error: reportError && !report ? reportError : null, onRetry: reloadReport }
 
   const updatedAt = occ.at ? occ.at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : null
 
@@ -361,16 +368,17 @@ function Overview() {
       <Box>
         <Flex justify="space-between" align="baseline" mb={3}>
           <Text fontWeight={600}>
-            Monthly report · {monthLabel(m, { month: 'long', year: 'numeric' })}
+            Monthly report{m ? ` · ${monthLabel(m, { month: 'long', year: 'numeric' })}` : ''}
           </Text>
           <Button as={RouterLink} to="/reports" size="sm" variant="link" rightIcon={<Icon as={ArrowRightIcon} boxSize={3} />}>
             Full report
           </Button>
         </Flex>
         <Grid templateColumns={{ base: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))', xl: 'repeat(4, minmax(0,1fr))' }} gap={4}>
-          <StatTile label="Total titles" value={fmt(titles)} icon={BookOpenIcon} to="/reports" hint={`${fmt(volumes)} volumes (copies)`} />
+          <StatTile label="Total titles" value={fmt(titles)} icon={BookOpenIcon} to="/reports" hint={`${fmt(volumes)} volumes (copies)`} {...reportTile} />
           <StatTile
             label="Users per day"
+            {...reportTile}
             value={fmt(usersPerDay[LAST])}
             icon={UsersIcon}
             to="/reports"
@@ -378,6 +386,7 @@ function Overview() {
           />
           <StatTile
             label="Unique users in the month"
+            {...reportTile}
             value={fmt(uniqueUsers[LAST])}
             icon={UserIcon}
             accent="gold"
@@ -386,6 +395,7 @@ function Overview() {
           />
           <StatTile
             label="Items issued per day"
+            {...reportTile}
             value={fmt(issuedPerDay[LAST], 1)}
             icon={ChartBarIcon}
             accent="gold"

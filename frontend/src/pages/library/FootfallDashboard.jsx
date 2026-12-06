@@ -287,37 +287,6 @@ function FootfallDashboard() {
     }
   };
 
-  const generateFallbackHourlyData = (footfallData) => {
-    // Generate realistic hourly distribution pattern
-    // Based on typical library usage: low in morning, peak afternoon, decline evening
-    const hourLabels = [
-      '12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM', '6 AM', '7 AM',
-      '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM',
-      '4 PM', '5 PM', '6 PM', '7 PM', '8 PM', '9 PM', '10 PM', '11 PM'
-    ];
-    
-    // Distribution percentages (sum to 100%)
-    const distributionPattern = [
-      0, 0, 0, 0, 0, 0, 0.5, 2,      // 12AM-7AM: minimal
-      5, 8, 12, 10, 8, 10, 15, 12,    // 8AM-3PM: building up, peak at 2PM
-      10, 8, 5, 2, 1, 0.5, 0, 0       // 4PM-11PM: declining
-    ];
-    
-    const totalSessions = footfallData.reduce((sum, d) => sum + (parseInt(d.total_sessions) || 0), 0);
-    
-    return hourLabels.map((label, idx) => {
-      const entries = Math.round((totalSessions * distributionPattern[idx]) / 100);
-      const exits = Math.round(entries * (0.8 + Math.random() * 0.4)); // Exits roughly match entries
-      
-      return {
-        hour: idx,
-        hour_label: label,
-        entries: entries,
-        exits: exits
-      };
-    });
-  };
-
   const spansMultipleMonths = () => {
     if (!customDateRange.start || !customDateRange.end) return false;
     
@@ -885,6 +854,7 @@ function FootfallDashboard() {
             selectedBatch={selectedBatch}
             selectedGender={selectedGender}
             months={months}
+            reportFilters={buildReportFilters()}
             key={`analytics-${batchData?.length}-${JSON.stringify(batchData?.[0])}`}
           />
         </Box>

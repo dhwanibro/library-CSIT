@@ -13,7 +13,9 @@ import {
   useColorModeValue,
   Grid,
   GridItem,
+  Flex,
 } from '@chakra-ui/react';
+import PropTypes from 'prop-types';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -46,6 +48,15 @@ ChartJS.register(
  * FootfallCharts - Displays all charts and visualizations
  * Props: hourlyData, weeklyData, monthlyData, footfallData, occupancyRateData, filterPeriod, selectedBatch, selectedGender, spansMultipleMonths
  */
+// Shown instead of a chart when the API has no data for the period (never invented numbers)
+function EmptyChart({ message = 'No data for this period' }) {
+  return (
+    <Flex h="100%" align="center" justify="center" color="gray.500" fontSize="sm" textAlign="center" px={4}>
+      {message}
+    </Flex>
+  );
+}
+
 function FootfallCharts({ 
   hourlyData, 
   weeklyData, 
@@ -75,18 +86,7 @@ function FootfallCharts({
         borderWidth: 2,
       },
     ],
-  } : {
-    labels: ['8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM'],
-    datasets: [
-      {
-        label: 'Footfall Count',
-        data: [45, 89, 156, 198, 142, 98, 234, 267, 198, 156, 123, 87],
-        backgroundColor: 'rgba(48, 73, 69, 0.8)',
-        borderColor: 'rgba(48, 73, 69, 1)',
-        borderWidth: 2,
-      },
-    ],
-  };
+  } : null;
 
   // Gender Distribution
   const genderData = {
@@ -123,25 +123,7 @@ function FootfallCharts({
         borderWidth: 2,
       },
     ],
-  } : {
-    labels: ['8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM'],
-    datasets: [
-      {
-        label: 'Entry',
-        data: [45, 89, 156, 198, 142, 98, 234, 267, 198, 89, 45, 23],
-        backgroundColor: 'rgba(34, 197, 94, 0.8)',
-        borderColor: 'rgba(34, 197, 94, 1)',
-        borderWidth: 2,
-      },
-      {
-        label: 'Exit',
-        data: [12, 34, 67, 89, 123, 156, 98, 145, 234, 289, 198, 156],
-        backgroundColor: 'rgba(239, 68, 68, 0.8)',
-        borderColor: 'rgba(239, 68, 68, 1)',
-        borderWidth: 2,
-      },
-    ],
-  };
+  } : null;
 
   console.log('📈 FootfallCharts - Entry/Exit data:', { 
     hasHourlyData: !!hourlyData, 
@@ -165,19 +147,7 @@ function FootfallCharts({
         fill: true,
       },
     ],
-  } : {
-    labels: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-    datasets: [
-      {
-        label: 'Footfall',
-        data: [1123, 1456, 1289, 1398, 1534, 987, 456],
-        borderColor: 'rgba(48, 73, 69, 1)',
-        backgroundColor: 'rgba(48, 73, 69, 0.1)',
-        tension: 0.4,
-        fill: true,
-      },
-    ],
-  };
+  } : null;
 
   // Top Dates by Footfall (for month/custom range)
   const topDatesData = (() => {
@@ -270,32 +240,9 @@ function FootfallCharts({
         borderWidth: 3,
       },
     ],
-  } : {
-    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    datasets: [
-      {
-        label: 'Total Footfall',
-        data: [4567, 4823, 5234, 5012, 4789, 2345, 2567, 5678, 6234, 6012, 5890, 5456],
-        borderColor: 'rgba(59, 130, 246, 1)',
-        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-        tension: 0.4,
-        fill: true,
-        borderWidth: 3,
-      },
-      {
-        label: 'Unique Users',
-        data: [2345, 2456, 2678, 2567, 2456, 1234, 1345, 2789, 2912, 2845, 2734, 2623],
-        borderColor: 'rgba(236, 72, 153, 1)',
-        backgroundColor: 'rgba(236, 72, 153, 0.1)',
-        tension: 0.4,
-        fill: true,
-        borderWidth: 3,
-      },
-    ],
-  };
+  } : null;
 
-  // Occupancy Rate (Mock)
-  // Occupancy Rate Data - Use real data if available, otherwise dummy
+  // Occupancy rate from the API (null → "no data" message, never invented numbers)
   const occupancyData = occupancyRateData && occupancyRateData.length > 0 ? {
     labels: occupancyRateData.map(d => {
       const hour = parseInt(d.hour);
@@ -321,29 +268,7 @@ function FootfallCharts({
         pointRadius: 0,
       },
     ],
-  } : {
-    labels: ['8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM'],
-    datasets: [
-      {
-        label: 'Occupancy %',
-        data: [15, 32, 52, 68, 78, 65, 88, 95, 82, 67, 48, 28],
-        borderColor: 'rgba(168, 85, 247, 1)',
-        backgroundColor: 'rgba(168, 85, 247, 0.2)',
-        tension: 0.4,
-        fill: true,
-        borderWidth: 3,
-      },
-      {
-        label: 'Capacity Threshold (80%)',
-        data: Array(12).fill(80),
-        borderColor: 'rgba(239, 68, 68, 1)',
-        backgroundColor: 'transparent',
-        borderDash: [5, 5],
-        borderWidth: 2,
-        pointRadius: 0,
-      },
-    ],
-  };
+  } : null;
 
   const chartOptions = {
     responsive: true,
@@ -384,7 +309,7 @@ function FootfallCharts({
               </CardHeader>
               <CardBody>
                 <Box h="300px">
-                  <Bar data={peakHoursData} options={chartOptions} />
+                  {peakHoursData ? <Bar data={peakHoursData} options={chartOptions} /> : <EmptyChart message="No entries recorded for this day" />}
                 </Box>
               </CardBody>
             </Card>
@@ -483,7 +408,7 @@ function FootfallCharts({
               </CardHeader>
               <CardBody>
                 <Box h="300px">
-                  <Bar data={entryExitData} options={chartOptions} />
+                  {entryExitData ? <Bar data={entryExitData} options={chartOptions} /> : <EmptyChart message="No entries or exits recorded for this day" />}
                 </Box>
               </CardBody>
             </Card>
@@ -542,19 +467,12 @@ function FootfallCharts({
                     });
                     
                     timeSlots.push(...slotCounts);
-                  } else {
-                    // Fallback to mock data if no hourly data
-                    console.log('📊 FootfallCharts - Hourly Distribution using fallback mock data');
-                    timeSlots.push(
-                      { time: '8-10 AM', count: 134, percentage: 10.7, color: 'blue' },
-                      { time: '10-12 PM', count: 354, percentage: 28.4, color: 'green' },
-                      { time: '12-2 PM', count: 240, percentage: 19.2, color: 'purple' },
-                      { time: '2-4 PM', count: 501, percentage: 40.2, color: 'orange' },
-                      { time: '4-6 PM', count: 354, percentage: 28.4, color: 'pink' },
-                      { time: '6-8 PM', count: 210, percentage: 16.8, color: 'cyan' }
-                    );
                   }
                   
+                  if (timeSlots.length === 0 || timeSlots.every((t) => !t.count)) {
+                    return <Text fontSize="sm" color="gray.500">No visits recorded for this period.</Text>;
+                  }
+
                   // Find peak and low slots
                   const peakSlot = timeSlots.reduce((max, slot) => 
                     slot.count > max.count ? slot : max, timeSlots[0] || { count: 0 });
@@ -627,6 +545,7 @@ function FootfallCharts({
         </CardHeader>
         <CardBody>
           <Box h="300px">
+            {!occupancyData ? <EmptyChart message="No occupancy data for this period" /> : (
             <Line
               data={occupancyData}
               options={{
@@ -648,6 +567,7 @@ function FootfallCharts({
                 },
               }}
             />
+            )}
           </Box>
         </CardBody>
       </Card>
@@ -667,7 +587,7 @@ function FootfallCharts({
           </CardHeader>
           <CardBody>
             <Box h="320px">
-              <Line data={monthlyTrendData} options={chartOptions} />
+              {monthlyTrendData ? <Line data={monthlyTrendData} options={chartOptions} /> : <EmptyChart />}
             </Box>
           </CardBody>
         </Card>
@@ -676,5 +596,7 @@ function FootfallCharts({
     </>
   );
 }
+
+EmptyChart.propTypes = { message: PropTypes.string };
 
 export default FootfallCharts;

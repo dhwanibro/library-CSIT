@@ -1,5 +1,6 @@
 // Monthly report — the library's own monthly report sheet, as an interactive page (LS-3, LS-5, W4/W6)
 import { useMemo, useState } from 'react'
+import PropTypes from 'prop-types'
 import {
   Box,
   Button,
@@ -20,11 +21,14 @@ import {
   Badge,
   ButtonGroup,
   Progress,
+  Center,
+  Spinner,
 } from '@chakra-ui/react'
 import { ArrowDownTrayIcon, UsersIcon, UserIcon, ArrowUpTrayIcon, ArrowDownOnSquareIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Legend, LineChart, Line } from 'recharts'
 import StatTile, { Panel, PanelHeader } from '../components/common/StatTile'
-import { report, LAST, monthLabel, series, fmt, pctChange } from '../data/reportHelpers'
+import { lastIndex, seriesOf, sameMonthLastYear, monthLabel, fmt, pctChange } from '../data/reportHelpers'
+import { useMonthlyReport } from '../hooks/useMonthlyReport'
 
 const COLORS = { teal: '#1f6f69', gold: '#e59e0b', slate: '#6b7480', light: '#9fcac5' }
 const tooltipStyle = { borderRadius: 10, border: '1px solid #dcdfe3', fontSize: 12 }
@@ -40,7 +44,9 @@ function Change({ now, prev, label }) {
   )
 }
 
-function downloadCsv(idx) {
+Change.propTypes = { now: PropTypes.number, prev: PropTypes.number, label: PropTypes.string }
+
+function downloadCsv(report, idx) {
   const m = report.months[idx]
   const rows = [['Section', 'Metric', monthLabel(m, { month: 'long', year: 'numeric' })]]
   report.collection.forEach((s) => rows.push(['Library collection', s.label, s.values[idx] ?? '']))
@@ -55,12 +61,14 @@ function downloadCsv(idx) {
   URL.revokeObjectURL(a.href)
 }
 
-function MonthlyReport() {
+function MonthlyReportView({ report }) {
+  const LAST = lastIndex(report)
   const [idx, setIdx] = useState(LAST)
   const [range, setRange] = useState(24)
   const m = report.months[idx]
   const prev = idx - 1
-  const lastYear = report.months.indexOf(`${Number(m.slice(0, 4)) - 1}${m.slice(4)}`)
+  const lastYear = sameMonthLastYear(report, idx)
+  const series = (group, key) => seriesOf(report, group, key)
   const v = (group, key) => series(group, key)[idx]
   const vAt = (group, key, i) => (i >= 0 ? series(group, key)[i] : null)
 
@@ -70,20 +78,20 @@ function MonthlyReport() {
       const i = start + j
       return {
         month: monthLabel(mm, { month: 'short', year: '2-digit' }),
-        Students: series('usage', 'students_per_day')[i],
-        Faculty: series('usage', 'faculty_per_day')[i],
-        Staff: series('usage', 'staff_per_day')[i],
-        Issued: series('usage', 'library_items_issued_per_day')[i],
-        Returned: series('usage', 'library_items_returned_per_day')[i],
-        Titles: series('collection', 'titles')[i],
-        Volumes: series('collection', 'volumes')[i],
+        Students: seriesOf(report, 'usage', 'students_per_day')[i],
+        Faculty: seriesOf(report, 'usage', 'faculty_per_day')[i],
+        Staff: seriesOf(report, 'usage', 'staff_per_day')[i],
+        Issued: seriesOf(report, 'usage', 'library_items_issued_per_day')[i],
+        Returned: seriesOf(report, 'usage', 'library_items_returned_per_day')[i],
+        Titles: seriesOf(report, 'collection', 'titles')[i],
+        Volumes: seriesOf(report, 'collection', 'volumes')[i],
       }
     })
-  }, [idx, range])
+  }, [idx, range, report])
 
   const subjects = useMemo(
     () => report.subjects.map((s) => ({ name: `${s.classNo} ${s.label.replace('Computer Science Knowledge & Systems', 'Computer Sci. & General')}`, books: s.values[idx] })).sort((a, b) => b.books - a.books),
-    [idx],
+    [idx, report],
   )
 
   const withTx = v('usage', 'books_with_transactions')
@@ -112,7 +120,7 @@ function MonthlyReport() {
               </option>
             ))}
           </Select>
-          <Button leftIcon={<Icon as={ArrowDownTrayIcon} boxSize={4} />} variant="outline" bg="white" onClick={() => downloadCsv(idx)}>
+          <Button leftIcon={<Icon as={ArrowDownTrayIcon} boxSize={4} />} variant="outline" bg="white" onClick={() => downloadCsv(report, idx)}>
             CSV
           </Button>
         </HStack>
@@ -318,10 +326,39 @@ function MonthlyReport() {
       </Grid>
 
       <Text fontSize="xs" color="ink.400">
-        Source: {report.source}. Figures will update automatically once the Koha and gate data feeds are connected (A3 · C15, C17).
+        Source: {report.source}.
       </Text>
     </Stack>
   )
+}
+
+MonthlyReportView.propTypes = { report: PropTypes.object.isRequired }
+
+function MonthlyReport() {
+  const { report, loading, error, reload } = useMonthlyReport()
+  if (loading && !report) {
+    return (
+      <Center h="50vh">
+        <Spinner color="brand.500" thickness="3px" />
+      </Center>
+    )
+  }
+  if (!report || !report.months?.length) {
+    return (
+      <Panel>
+        <Flex direction="column" align="center" py={10} gap={3} textAlign="center">
+          <Text fontWeight={600}>{error ? 'Couldn’t load the monthly report' : 'No monthly report data yet'}</Text>
+          <Text fontSize="sm" color="ink.500">
+            {error ? error.message : 'Import it on the server with npm run import:monthly-report.'}
+          </Text>
+          <Button size="sm" variant="outline" onClick={reload}>
+            Retry
+          </Button>
+        </Flex>
+      </Panel>
+    )
+  }
+  return <MonthlyReportView report={report} />
 }
 
 export default MonthlyReport
