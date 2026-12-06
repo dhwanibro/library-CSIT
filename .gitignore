@@ -83,9 +83,6 @@ Thumbs.db
 *.csv
 
 # Testing files
-test.*
-*.test.js
-*.spec.js
 
 # Compressed files
 *.gz
