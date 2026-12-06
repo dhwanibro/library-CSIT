@@ -12,7 +12,8 @@
     "create-user": "node scripts/create-user.js",
     "db:migrate": "node db/migrate.js",
     "dev": "nodemon app.js",
-    "import:monthly-report": "node scripts/import-monthly-report.js db/seed/monthlyReport.json"
+    "import:monthly-report": "node scripts/import-monthly-report.js db/seed/monthlyReport.json",
+    "seed:dev": "node scripts/seed-dev-data.js"
   },
   "author": "",
   "license": "ISC",

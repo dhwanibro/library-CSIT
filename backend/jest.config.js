@@ -4,6 +4,8 @@ module.exports = {
   coveragePathIgnorePatterns: ['/node_modules/'],
   testMatch: ['**/tests/**/*.test.js'],
   verbose: true,
+  // every test file shares the library_test schema, so files must not run in parallel
+  maxWorkers: 1,
   forceExit: true,
   clearMocks: true,
   resetMocks: true,
