@@ -152,7 +152,6 @@ app.use('/api/library', libraryRoutes);
 // Keep only what's needed for library management and authentication
 
 // Serve generated PDFs statically (if library needs it)
-// app.use('/generated_pdfs', express.static('/opt/View/StudentTrackingSystem/server/generated_pdfs'));
 
 // Health check (A3 · E52). The login page calls this to tell "server down" apart from "wrong password".
 app.get('/api/health', async (req, res) => {
@@ -228,7 +227,7 @@ console.log('⚠️  Non-library CRON jobs disabled (library-only mode)');
 
 // Cleanup old PDFs at midnight every day (skip in test environment)
 if (process.env.NODE_ENV !== 'test') {
-  const PDF_DIR = '/opt/View/StudentTrackingSystem/server/generated_pdfs';
+  const PDF_DIR = path.join(__dirname, 'generated_pdfs');
   cron.schedule('0 0 * * *', async () => {
     try {
       const files = await fs.promises.readdir(PDF_DIR);

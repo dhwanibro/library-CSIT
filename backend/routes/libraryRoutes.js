@@ -85,7 +85,10 @@ router.get('/generate-excel-summary', validateToken, libraryController.generateS
 // PDF visual report generation (admin only, no internal bypass)
 router.get('/generate-pdf-visual', validateToken, libraryController.generatePDFReport);
 
-// Dashboard snapshot PDF using Puppeteer
+// Report preview: every section of the report modal, computed from real data
+router.get('/report-preview', validateToken, libraryController.getReportPreview);
+
+// Dashboard snapshot PDF (same generator as the visual PDF, filters in the body)
 router.post('/generate-dashboard-pdf', validateToken, libraryController.generateDashboardSnapshotPDF);
 
 /**
