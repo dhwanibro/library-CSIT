@@ -1,576 +1,197 @@
-# Library Management System - Student Tracking
+# FLAME Library Analytics
 
-A comprehensive web-based library management system designed for educational institutions to track student library usage, analyze patterns, and provide real-time analytics.
+Live and historical footfall analytics for the FLAME University library, built from the eSSL gate punches.
 
-## Overview
+- **Live dashboard**: who is inside now, entries per hour, batch and gender split, latest entries.
+- **Historical analytics**: footfall summaries, hourly and weekly patterns, monthly trend, top users, capacity utilisation.
+- **Monthly report**: the librarian's monthly figures, stored in the database and served at `/api/reports/monthly`.
+- **Reports**: Excel (full and summary) and a visual PDF, with an on-screen preview first.
+- **Library assistant**: a free assistant that runs in the browser and answers from the FAQ, the monthly report and the live API. No API key is needed.
 
-This system provides:
-- **Real-time Library Occupancy Tracking** - Monitor current library capacity and active sessions
-- **Student Library Analytics** - Comprehensive analytics including footfall data, duration statistics, and usage patterns
-- **User Authentication & Authorization** - Secure role-based access control with JWT authentication
-- **Multi-device Support** - Device fingerprinting and session management
-- **Data Synchronization** - Automated sync with institutional database systems
-- **Interactive Dashboard** - Visual analytics for library administrators
-- **AI-Powered Chatbot** - Natural language queries for library data
+Every number on screen comes from the API. There is no demo mode, and no mock or random data.
 
-## System Architecture
+## Architecture
 
-### Technology Stack
+```
+eSSL gate server (SQL Server)
+   │  backend/sync/library_sync.py  (every 10 s; pyodbc → psycopg)
+   ▼
+PostgreSQL  library_db  ── tables, v_* views, session functions (backend/db/migrations)
+   ▲
+   │  Sequelize (pg)
+backend/  Express API on :3001  ── /api/auth, /api/library, /api/reports, /api/health
+   ▲
+   │  axios (VITE_API_BASE_URL)
+frontend/  React 18 + Vite + Chakra UI
+```
 
-**Backend:**
-- Node.js with Express.js
-- MySQL (library_db database)
-- Redis for session management
-- JWT for authentication
-- Sequelize ORM
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite 5, Chakra UI, React Router 6, recharts, chart.js, Vitest |
+| Backend | Node 22, Express 4, Sequelize 6 with `pg`, JWT and 2FA auth, helmet, Jest with Supertest |
+| Database | PostgreSQL 16 or later (the server runs 17). All times are IST (`Asia/Kolkata`) |
+| Data jobs | Python 3.11 with `uv`: SQLAlchemy, psycopg 3, pyodbc; openpyxl and matplotlib for reports |
+| Process manager | PM2 (`ecosystem.config.js`) |
 
-**Frontend:**
-- React with Vite
-- TailwindCSS for styling
-- Chart.js for data visualization
+### Sessions
 
-**Python Services:**
-- Data synchronization scripts
-- Library data transfer utilities
-- Chatbot service (FastMCP)
+A visit is a row in `library_sessions`, built in SQL by `compute_library_sessions()` (migration 004):
 
-**Testing:**
-- Jest for unit testing
-- Supertest for API testing
-- 150 comprehensive tests (100% critical coverage)
+1. A re-entry closes the person's previous open session.
+2. Each new entry punch opens a session.
+3. An exit punch that arrives later is attached to the open session.
+
+The library day closes at 02:00. `auto_close_library_sessions()` marks sessions still open after closing time as `anomaly`. The sync job runs both functions after every cycle.
 
 ## Prerequisites
 
-Before installation, ensure you have the following installed:
+- Node.js 22 and npm
+- PostgreSQL 16 or later
+- Python 3.11 and [uv](https://docs.astral.sh/uv/)
+- Microsoft ODBC Driver 18 for SQL Server (only for the sync job)
+- PM2 for production (`npm install -g pm2`)
 
-- **Node.js** (v16 or higher) - [Download](https://nodejs.org/)
-- **MySQL** (v8.0 or higher) - [Download](https://dev.mysql.com/downloads/)
-- **Python** (v3.8 or higher) - [Download](https://www.python.org/)
-- **npm** (comes with Node.js)
-- **PM2** (for process management) - Will be installed during setup
-- **uv** (Python package manager) - [Install from Astral](https://github.com/astral-sh/uv)
+## Setup
 
-## Installation & Setup
-
-### 1. Install MySQL
-
-#### Ubuntu/Debian:
-```bash
-sudo apt update
-sudo apt install mysql-server
-sudo systemctl start mysql
-sudo systemctl enable mysql
-sudo mysql_secure_installation
-```
-
-#### macOS:
-```bash
-brew install mysql
-brew services start mysql
-mysql_secure_installation
-```
-
-#### Windows:
-Download and install from [MySQL Downloads](https://dev.mysql.com/downloads/mysql/)
-
-### 2. Create Database
+### 1. Environment
 
 ```bash
-# Login to MySQL
-mysql -u root -p
-
-# Create database
-CREATE DATABASE library_db;
-EXIT;
+cp backend/.env.example backend/.env      # then fill it in; never commit it
+cp frontend/.env.example frontend/.env
 ```
 
-### 3. Initialize Database Schemas
+`backend/.env` holds the database login, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, the admin account, email settings, `FRONTEND_URL`, `CORS_ORIGINS` and the eSSL connection. Each key is explained in `.env.example`.
 
-Run all schema files in the `backend/schema_initialization/` folder:
+`frontend/.env` sets `VITE_API_BASE_URL` (for example `http://localhost:3001/api`). It must match `PORT` in `backend/.env`.
+
+### 2. Database
+
+Create the login role and database (needs sudo, because it connects as the `postgres` superuser; safe to re-run):
 
 ```bash
-cd backend/schema_initialization
-
-# Initialize authentication schema (Users, Roles, Settings)
-mysql -u root -p library_db < auth_schema.sql
-
-# Initialize library schema (library_sessions, library_master, etc.)
-mysql -u root -p library_db < library_schema.sql
-
-# Initialize database access tracking
-mysql -u root -p library_db < database_access_schema.sql
-
-# Create optimized views for analytics
-mysql -u root -p library_db < library_views_enhanced.sql
+bash backend/scripts/setup_postgres.sh
 ```
 
-### 4. Configure Environment Variables
+It reads `DB_NAME`, `DB_USER` and `DB_PASSWORD` from `backend/.env` and sets the database time zone to `Asia/Kolkata`.
 
-#### Server Configuration
-
-Create `.env` file in `backend/` directory:
+Then, from `backend/`:
 
 ```bash
-cd backend
-cp .env.example .env  # If example exists, otherwise create new
+npm ci
+npm run db:migrate              # applies backend/db/migrations/*.sql once each (tracked in schema_migrations)
+npm run import:monthly-report   # loads the librarian's monthly report into monthly_report_*
+npm run init-admin              # creates the admin from ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD
 ```
 
-Edit `backend/.env` with your configuration:
+**Development only:** `npm run seed:dev` fills the library tables with 60 days of generated gate punches (600 people, fixed seed), so the dashboards have something to show before the eSSL sync is connected. It refuses to run when `NODE_ENV=production`.
 
-```env
-# Database Configuration
-DB_NAME=library_db
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-DB_HOST=localhost
-DB_PORT=3306
-
-# Library Database (same as above for single-db architecture)
-LIBRARY_DB_NAME=library_db
-LIBRARY_DB_USER=root
-LIBRARY_DB_PASSWORD=your_mysql_password
-LIBRARY_DB_HOST=localhost
-LIBRARY_DB_PORT=3306
-
-# JWT Configuration
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
-TOKEN_ENCRYPTION_KEY=your-token-encryption-key-change-this
-
-# Default Admin Account (used by init-admin.js script)
-ADMIN_USERNAME=admin
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=admin@123
-
-# Token Expiration Settings (in minutes for access token, days for refresh token)
-ACCESS_TOKEN_EXPIRY=45
-REFRESH_TOKEN_EXPIRY=7
-
-# Server Configuration
-PORT=3001
-NODE_ENV=development
-
-
-
-# Email Configuration (for verification emails)
-EMAIL_USER=your-email@gmail.com
-EMAIL_PASS=your-app-specific-password
-
-# Google OAuth (optional)
-GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
-GOOGLE_REDIRECT_URI=http://localhost:3001/api/auth/google/callback
-
-# Frontend URL
-FRONTEND_URL=http://localhost:5173
-
-# ESSL API Configuration (institutional database sync)
-ESSL_API_URL=your-institutional-api-url
-ESSL_API_KEY=your-api-key
-```
-
-#### Frontend Configuration
-
-Create `.env` file in `frontend/` directory:
+### 3. Python
 
 ```bash
-cd ../frontend
-cp .env.example .env  # If example exists
+uv sync                          # from the repository root; uses pyproject.toml and uv.lock
 ```
 
-Edit `frontend/.env`:
-
-```env
-# Must match PORT in backend/.env. The frontend reads VITE_API_BASE_URL (not VITE_API_URL);
-# if it is missing it falls back to http://localhost:3000/api and login fails with
-# "Network error, please check your connection".
-VITE_API_BASE_URL=http://localhost:3001/api
-VITE_SERVER_URL=http://localhost:3001
-VITE_WS_BASE_URL=http://localhost:3001
-```
-
-Restart `npm run dev` after changing `.env` (Vite only reads it at startup).
-
-### 5. Install Node.js Dependencies
-
-#### Install Backend Dependencies:
-```bash
-cd backend
-npm install
-```
-
-#### Install Frontend Dependencies:
-```bash
-cd ../frontend
-npm install
-```
-
-### 6. Initialize Admin Account
-
-Create the default admin user and roles:
+### 4. Frontend
 
 ```bash
-cd backend
-node scripts/init-admin.js
+cd frontend && npm ci
 ```
 
-**Default Admin Credentials:**
-The admin credentials are configured in your `.env` file:
-- Username: Value of `ADMIN_USERNAME` (default: admin)
-- Email: Value of `ADMIN_EMAIL` (default: admin@example.com)
-- Password: Value of `ADMIN_PASSWORD` (default: admin@123)
+## Running
 
-
-### 7. Install Python Dependencies
-
-#### Install uv (Python Package Manager):
+### Development
 
 ```bash
-# macOS/Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Windows (PowerShell)
-powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+cd backend  && npm run dev       # API on http://localhost:3001
+cd frontend && npm run dev       # UI  on http://localhost:5174 (see frontend/.env)
 ```
 
-#### Setup Python Virtual Environment:
+Set `AUTH_DEV_LOG_CODES=true` in `backend/.env` to have login codes printed to the API log (`[dev] verification code for <email>: <code>`) instead of emailed. The API refuses to start with this on in production.
+
+### Production
 
 ```bash
-cd backend
-
-# Initialize virtual environment using uv
-uv venv
-
-# Activate virtual environment
-# Linux/macOS:
-source .venv/bin/activate
-
-# Windows:
-.venv\Scripts\activate
-
-# Install Python dependencies
-uv pip install -r requirements.txt
+cd frontend && npm ci && npm run build      # copy dist/ to the web server's document root
+./start-services.sh                         # starts library-backend with PM2
 ```
 
-**Or using traditional pip:**
+Start the sync job only after the `ESSL_*` values are in `backend/.env`:
 
 ```bash
-cd backend
-python -m venv venv
-
-# Activate virtual environment
-# Linux/macOS:
-source venv/bin/activate
-
-# Windows:
-venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
+pm2 start ecosystem.config.js --only library-sync
 ```
 
-#### Python Dependencies (requirements.txt):
-```
-mysql-connector-python>=8.0.0
-pandas>=1.5.0
-sqlalchemy>=2.0.0
-python-dotenv>=1.0.0
-requests>=2.28.0
-```
+## Data jobs (`backend/sync/`)
 
-### 8. Sync Library Data
+Run from the repository root:
 
-Before starting the application, sync library data from your institutional database:
+| Command | What it does |
+|---|---|
+| `uv run python backend/sync/library_sync.py` | Copies new punches and the person master from eSSL every 10 s and rebuilds sessions. `--once` runs one cycle and exits. Exits with code 2 and a clear message when `ESSL_*` is missing |
+| `uv run python backend/sync/historical_backfill.py --from 2026-08-01 --to 2026-08-31` | Copies a past date range, then rebuilds sessions |
+| `uv run python backend/sync/maintenance.py stats` | Row counts and date ranges |
+| `uv run python backend/sync/maintenance.py delete-range --from … --to …` | Deletes a date range (asks first unless `--yes`) |
+| `uv run python backend/sync/maintenance.py keep-last-days 365` | Deletes older data |
+| `uv run python backend/sync/maintenance.py vacuum` | `VACUUM ANALYZE` on the library tables |
 
-#### Option 1: Last 24 Hours Sync (Quick Start)
+## API
 
-```bash
-cd backend
-python library_sync.py
-```
+All `/api/library/*` and `/api/reports/*` routes need a valid access token. Query parameters are validated: a bad date, range, limit, year, month, gender, batch or filter type returns `400 BAD_REQUEST`. Errors are always JSON and never include SQL.
 
-This will sync library entry/exit data from the last 24 hours.
+| Area | Routes |
+|---|---|
+| Health | `GET /api/health` (503 when the database is down) |
+| Auth | `/api/auth/*`: login, 2FA code, Google sign-in, refresh, logout |
+| Live | `occupancy/live`, `batch-wise-count`, `hourly-entries`, `duration-distribution`, `latest-entries`, `peak-hour`, `gender-distribution`, `current-hour`, `duration-statistics`, `dashboard-summary`, `active-sessions` |
+| Historical | `footfall-data`, `footfall-filtered`, `footfall-summary`, `hourly-pattern`, `top-users`, `batch-comparison`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization` |
+| Reports | `GET /api/library/report-preview`, `generate-excel-full`, `generate-excel-summary`, `generate-pdf-visual`, `POST generate-dashboard-pdf`, `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM` |
+| Access log | `GET` and `POST /api/library/database-access` |
 
-#### Option 2: Historical Data Sync (Custom Date Range)
-
-```bash
-cd backend
-python library_transfer_historical.py
-```
-
-Follow the prompts to enter:
-- Start date (YYYY-MM-DD)
-- End date (YYYY-MM-DD)
-
-**Note:** Historical sync may take time depending on the date range.
-
-### 9. Install PM2 (Process Manager)
-
-```bash
-npm install -g pm2
-```
-
-PM2 will manage your Node.js processes and ensure they stay running.
-
-## Running the Application
-
-### Start Backend Services
-
-From the root directory:
-
-```bash
-# Make the script executable (first time only)
-chmod +x start-services.sh
-
-# Start both backend and chatbot services
-./start-services.sh
-```
-
-This will start:
-- **Library Backend API** (Port 3001)
-- **Library Chatbot Service** (Port 4001)
-
-### Start Frontend Development Server
-
-```bash
-cd frontend
-npm run dev
-```
-
-The frontend will be available at: `http://localhost:5173`
-
-### Verify Services
-
-Check if all services are running:
-
-```bash
-pm2 status
-```
-
-You should see:
-- `library-backend` - online
-- `library-chatbot` - online
-
-### View Logs
-
-```bash
-# View all logs
-pm2 logs
-
-# View backend logs only
-pm2 logs library-backend
-
-# View chatbot logs only
-pm2 logs library-chatbot
-
-# View last 100 lines
-pm2 logs --lines 100
-```
-
-## PM2 Commands
-
-```bash
-# Restart all services
-pm2 restart all
-
-# Stop all services
-pm2 stop all
-
-# Delete all processes
-pm2 delete all
-
-# Monitor services in real-time
-pm2 monit
-
-# Save process list (for auto-restart)
-pm2 save
-
-# Setup auto-start on system boot
-pm2 startup
-```
-
-## Application Access
-
-### Frontend Application
-```
-http://localhost:5173
-```
-
-### Backend API Endpoints
-```
-Base URL: http://localhost:3001
-
-Authentication:
-- POST /api/auth/register
-- POST /api/auth/login
-- GET  /api/auth/profile
-
-Library Analytics:
-- GET /api/library/occupancy/live
-- GET /api/library/footfall-filtered
-- GET /api/library/batch-wise-count
-- GET /api/library/hourly-entries
-- GET /api/library/dashboard-summary
-... (43 total endpoints)
-```
-
-### Chatbot API
-```
-http://localhost:4001/api/chat
-```
+CORS allows `FRONTEND_URL`, the origins in `CORS_ORIGINS` and, outside production, localhost. Any other origin gets a 403.
 
 ## Testing
 
-The application includes comprehensive test coverage (150 tests):
-
 ```bash
-cd backend
-
-# Run all tests
-npm test
-
-# Run specific test suite
-npm test -- auth.test.js
-npm test -- library.test.js
-npm test -- integration.test.js
-
-# Run with coverage report
-npm test -- --coverage
-
-# Watch mode (for development)
-npm test -- --watch
+cd backend  && npm test                  # Jest; runs in the library_test schema, rebuilt from the migrations
+cd frontend && npm test && npm run build # Vitest, then a production build
+uv run pytest backend/sync -q            # Python sync helpers
 ```
 
-**Test Coverage:**
-- Unit Tests: 126 tests
-- Integration Tests: 24 tests
-- Coverage: 100% of critical endpoints
+The backend tests need the PostgreSQL database from step 2. They never touch the `public` schema.
 
-## Scheduled Data Sync
+## Project structure
 
-The system includes automated CRON jobs for data synchronization:
-
-**Library Data Sync:** Every 2 hours (syncs last 24 hours of data)
-
-To manually trigger sync:
-```bash
-cd backend
-python library_sync.py
 ```
+backend/
+  app.js                 Express app: CORS, helmet, routes, JSON errors, /api/health
+  config/database.js     The single Sequelize (PostgreSQL) connection and type parsers
+  controllers/library/   live.js, historical.js, reports.js, databaseAccess.js
+  controllers/reportController.js   /api/reports/monthly
+  db/migrations/         001–005 SQL migrations; db/migrate.js applies them
+  middleware/            auth, validateQuery
+  scripts/               setup_postgres.sh, init-admin, create-user, import-monthly-report, seed-dev-data
+  sync/                  eSSL → PostgreSQL jobs (Python)
+  tests/                 Jest suites
+frontend/
+  src/pages/             Overview, MonthlyReport, Assistant, Resources, library/ (live and footfall dashboards)
+  src/services/          API clients and the library assistant
+  src/hooks/             useMonthlyReport, useReportPreview
+ecosystem.config.js      PM2 apps: library-backend, library-sync
+```
+
+## Security
+
+- Never commit `backend/.env`. Generate `JWT_SECRET` and `TOKEN_ENCRYPTION_KEY` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+- Keep `AUTH_DEV_LOG_CODES=false` outside development.
+- Production uses HTTPS (helmet is on) and a database role that owns only `library_db`.
+- Back up `library_db` regularly (`pg_dump -Fc library_db > library_db.dump`).
 
 ## Troubleshooting
 
-### Database Connection Issues
-
-```bash
-# Verify MySQL is running
-sudo systemctl status mysql  # Linux
-brew services list | grep mysql  # macOS
-
-# Test database connection
-mysql -u root -p library_db -e "SHOW TABLES;"
-```
-
-### Port Already in Use
-
-```bash
-# Find process using port 3001
-lsof -ti:3001 | xargs kill -9  # macOS/Linux
-netstat -ano | findstr :3001   # Windows
-
-# Or change PORT in backend/.env
-```
-
-### PM2 Process Issues
-
-```bash
-# Clear all PM2 processes and restart
-pm2 delete all
-pm2 flush  # Clear logs
-./start-services.sh
-```
-
-### Python Dependencies Issues
-
-```bash
-# Recreate virtual environment
-rm -rf venv .venv
-uv venv
-source .venv/bin/activate  # or venv/bin/activate
-uv pip install -r requirements.txt
-```
-
-### Node Modules Issues
-
-```bash
-# Clear and reinstall
-cd backend
-rm -rf node_modules package-lock.json
-npm install
-
-cd ../frontend
-rm -rf node_modules package-lock.json
-npm install
-```
-
-## Project Structure
-
-```
-StudentTrackingSystem-main/
-├── backend/
-│   ├── schema_initialization/     # Database schema files
-│   ├── config/                    # Database & service configs
-│   ├── controllers/               # API controllers
-│   ├── models/                    # Sequelize models
-│   ├── routes/                    # API routes
-│   ├── middleware/                # Auth & validation middleware
-│   ├── tests/                     # Test suites (150 tests)
-│   ├── scripts/                   # Utility scripts
-│   ├── chat_bot/                  # Chatbot service
-│   ├── library_sync.py            # 24hr data sync script
-│   ├── library_transfer_historical.py  # Historical sync
-│   ├── .env                       # Environment variables
-│   └── package.json               # Node dependencies
-│
-├── frontend/
-│   ├── src/                       # React components
-│   ├── public/                    # Static assets
-│   ├── .env                       # Frontend config
-│   └── package.json               # Frontend dependencies
-│
-├── start-services.sh              # Service startup script
-├── ecosystem.config.js            # PM2 configuration
-└── README.md                      # This file
-```
-
-## Security Considerations
-
-1. **Change Default Credentials** - Immediately after setup, login and change the admin password
-2. **Environment Variables** - Never commit `.env` files to version control
-3. **JWT Secret** - Use a strong, random JWT_SECRET in production
-4. **Database Passwords** - Use strong passwords for MySQL
-5. **HTTPS** - Enable SSL/TLS in production (certificates in `backend/ssl/`)
-6. **Rate Limiting** - Enabled by default for API endpoints
-
-## Production Deployment
-
-For production deployment:
-
-1. Set `NODE_ENV=production` in `.env`
-2. Configure SSL certificates in `backend/ssl/`
-3. Use strong JWT_SECRET
-4. Configure Redis for session management
-5. Enable PM2 auto-restart: `pm2 startup`
-6. Save PM2 process list: `pm2 save`
-7. Setup reverse proxy (Nginx/Apache)
-8. Configure firewall rules
-9. Setup automated backups for MySQL database
-
-## Support & Documentation
-
-- **API Documentation**: See `backend/test-coverage-analysis.md` for endpoint details
-- **Testing Documentation**: See `TESTING_REPORT.md` for testing methodology
-- **Database Schema**: Check `backend/schema_initialization/` for schema files
-
-
-
-
+| Symptom | Check |
+|---|---|
+| `/api/health` returns 503 | PostgreSQL is running (`pg_isready`) and the `DB_*` values in `backend/.env` are right |
+| Login says "Network error" | `VITE_API_BASE_URL` in `frontend/.env` points at the API, and the UI's origin is in `FRONTEND_URL` or `CORS_ORIGINS` |
+| Dashboards are empty | The sync job is running (`pm2 logs library-sync`), or run `npm run seed:dev` in development |
+| Times are 5 h 30 min off | The database time zone is `Asia/Kolkata` (re-run `setup_postgres.sh`) |
+| Excel or PDF download fails | `uv` is on the PATH, or set `UV_BINARY` |

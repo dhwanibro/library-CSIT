@@ -69,32 +69,20 @@ Theme lives in `src/theme.js` (one ChakraProvider instead of two).
 1. Live questions ("how many people are inside?", "peak hour today", "which batches are in?") → existing
    read-only `/api/library/*` endpoints with the user's own token.
 2. Collection / monthly questions ("how many books?", "footfall last month", "books on social sciences") →
-   `src/data/monthlyReport.json` (extracted from the library's monthly report, Aug 2014 – Sep 2026).
+   `GET /api/reports/monthly` (the library's monthly report, Aug 2014 – Sep 2026, stored in PostgreSQL).
 3. Everything else → keyword ranking (BM25) over the library's FAQ in `src/data/libraryFaq.js`.
 4. If nothing matches, it says it doesn't know and gives the library's contact details (no guessing).
 
-To change an answer, edit `src/data/libraryFaq.js`. To add a month to the report, add it to `monthlyReport.json`.
-The Python chatbot (`backend/chat_bot`) and the `/api/chat` proxy are untouched; the new UI no longer calls them.
+To change an answer, edit `src/data/libraryFaq.js`. To add a month to the report, add it to
+`backend/db/seed/monthlyReport.json` and run `npm run import:monthly-report` in `backend/`.
+The old Python chatbot and the `/api/chat` proxy have been removed.
 
 ## Backup
 
 Original files are in `_backup_before_redesign/`.
 
-## 4. Demo mode (to show the library before the real systems are connected)
+## 4. Demo mode (removed)
 
-Demo mode answers every `/api` call inside the browser (`src/demo/`), so the whole dashboard works with
-no server, database or internet. Live and footfall numbers are **generated sample data** (fictional people;
-daily volumes follow the library's real monthly report, with weekday and hour-of-day patterns, and "today"
-moves with the clock). The Monthly report page and the assistant's FAQ answers use the library's real documents.
-A purple "Demo · sample data" badge is shown on every page, and the login page says it's a demo.
-Any email + any password signs in; nothing is sent anywhere.
-
-| How | Command |
-|---|---|
-| Double-click (Mac) | `frontend/Start demo.command` → opens http://localhost:4321 |
-| Dev server | `npm run demo` |
-| Static build | `npm run build:demo` → `dist-demo/` (relative paths + `#/` URLs, so it works on any static host) |
-| Shareable link | `cd dist-demo && npx vercel --prod` (or drag `dist-demo` onto Netlify Drop) |
-
-The normal build (`npm run build`) is unchanged and uses the real API. To switch to the real library
-systems later, nothing in the pages changes: the same endpoints are answered by the server instead of `src/demo/mockApi.js`.
+The temporary in-browser demo mode has been removed. Every page now reads real data from the API,
+backed by PostgreSQL (see README.md). For a local dashboard with data before the eSSL sync is connected,
+run `npm run seed:dev` in `backend/` (development only).
