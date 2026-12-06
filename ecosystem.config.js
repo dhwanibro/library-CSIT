@@ -25,5 +25,22 @@ module.exports = {
       max_restarts: 10,
       min_uptime: '10s',
     },
+    {
+      // eSSL → PostgreSQL sync. Start only after ESSL_* is filled in backend/.env.
+      name: 'library-sync',
+      script: '/home/library/.local/bin/uv',
+      args: 'run python backend/sync/library_sync.py',
+      cwd: '.',
+      exec_mode: 'fork',
+      interpreter: 'none',
+      env: { PYTHONUNBUFFERED: '1', TZ: 'Asia/Kolkata' },
+      autorestart: true,
+      max_restarts: 10,
+      min_uptime: '10s',
+      error_file: './logs/sync-error.log',
+      out_file: './logs/sync-out.log',
+      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+      merge_logs: true,
+    },
   ],
 };
