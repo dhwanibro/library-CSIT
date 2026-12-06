@@ -1,5 +1,4 @@
 // controllers/libraryController.js
-const LibraryTodayFootfall = require('../models/LibraryTodayFootfall');
 const librarySequelize = require('../config/library_database');  // Use library_db connection
 const { QueryTypes } = require('sequelize');
 const path = require('path');
