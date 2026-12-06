@@ -19,6 +19,7 @@ if (isProduction && String(process.env.AUTH_DEV_LOG_CODES).toLowerCase() === 'tr
 const sequelize = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 const libraryRoutes = require('./routes/libraryRoutes');
+const reportRoutes = require('./routes/reportRoutes');
 
 const app = express();
 app.use(helmet());
@@ -56,6 +57,7 @@ app.use(express.urlencoded({ extended: true }));
 // ---------------------------------------------------------------- routes
 app.use('/api/auth', authRoutes);
 app.use('/api/library', libraryRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Health check: lets the login page tell "server down" apart from "wrong password"
 app.get('/api/health', async (req, res) => {
