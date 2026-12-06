@@ -1,6 +1,9 @@
 // tests/setup.js - Global test setup
-require('dotenv').config({ path: '.env.test' });
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
+// Tests always run in their own schema inside library_db (library_app cannot create databases)
+process.env.DB_SCHEMA = 'library_test';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key-for-testing';
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-32-characters';
@@ -45,7 +48,9 @@ global.setTimeout = (...args) => {
 };
 
 beforeAll(async () => {
-  // Any global setup if needed
+  // Temporary until migrations exist (Task 2 replaces this with a globalSetup)
+  const sequelize = require('../config/database');
+  await sequelize.query('CREATE SCHEMA IF NOT EXISTS library_test');
 });
 
 afterAll(async () => {
@@ -65,15 +70,6 @@ afterAll(async () => {
     const sequelize = require('../config/database');
     if (sequelize && sequelize.close) {
       await sequelize.close();
-    }
-  } catch (error) {
-    // Ignore errors during test cleanup
-  }
-  
-  try {
-    const librarySequelize = require('../config/library_database');
-    if (librarySequelize && librarySequelize.close) {
-      await librarySequelize.close();
     }
   } catch (error) {
     // Ignore errors during test cleanup
