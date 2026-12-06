@@ -23,17 +23,21 @@ import {
   MenuButton,
   MenuList,
   MenuItem,
+  useDisclosure,
 } from '@chakra-ui/react';
 import { 
   CalendarIcon, 
   ArrowDownTrayIcon,
   EyeIcon,
-  TableCellsIcon
+  TableCellsIcon,
+  DocumentTextIcon,
+  ChartBarIcon
 } from '@heroicons/react/24/outline';
 import libraryService from '../../services/libraryService';
 import FootfallStats from '../../components/library/FootfallStats';
 import FootfallCharts from '../../components/library/FootfallCharts';
 import FootfallAnalytics from '../../components/library/FootfallAnalytics';
+import ReportPreviewModal from '../../components/reports/ReportPreviewModal';
 import '../../styles/print.css';
 
 /**
@@ -63,6 +67,18 @@ function FootfallDashboard() {
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   const cardBg = useColorModeValue('gray.50', 'gray.700');
   const toast = useToast();
+  // Report preview (real data from /api/library/report-preview, download from the server generators)
+  const { isOpen: isPreviewOpen, onOpen: onPreviewOpen, onClose: onPreviewClose } = useDisclosure();
+  const [previewType, setPreviewType] = useState('excel-full');
+  const openPreview = (type) => {
+    const f = buildReportFilters();
+    if (!f.startDate || !f.endDate) {
+      toast({ title: 'Select a day, month or date range first', status: 'warning', duration: 3500, isClosable: true });
+      return;
+    }
+    setPreviewType(type);
+    onPreviewOpen();
+  };
 
   // =========================
   // CENTRALIZED STATE MANAGEMENT
@@ -210,49 +226,6 @@ function FootfallDashboard() {
       gender: selectedGender !== 'all' ? selectedGender : undefined,
       filterType: filterPeriod,
     };
-  };
-
-  const handleDownloadReport = async (format) => {
-    try {
-      const filters = buildReportFilters();
-
-      if (!filters.startDate || !filters.endDate) {
-        toast({
-          title: 'Select date range first',
-          description: 'Please choose day, month, or custom date range before downloading reports.',
-          status: 'warning',
-          duration: 3500,
-          isClosable: true,
-        });
-        return;
-      }
-
-      if (format === 'Excel Full Data') {
-        toast({ title: 'Generating Excel Full Data...', status: 'info', duration: 2000 });
-        await libraryService.generateExcelFullData(filters);
-        toast({ title: 'Excel Full Data downloaded', status: 'success', duration: 3000 });
-        return;
-      }
-
-      if (format === 'Excel Summary') {
-        toast({ title: 'Generating Excel Summary...', status: 'info', duration: 2000 });
-        await libraryService.generateExcelSummary(filters);
-        toast({ title: 'Excel Summary downloaded', status: 'success', duration: 3000 });
-        return;
-      }
-
-      toast({ title: 'Generating PDF Visual Report...', status: 'info', duration: 2000 });
-      await libraryService.generatePDFVisualReport(filters);
-      toast({ title: 'PDF Visual Report downloaded', status: 'success', duration: 3000 });
-    } catch (error) {
-      toast({
-        title: 'Error generating report',
-        description: error.response?.data?.message || error.message,
-        status: 'error',
-        duration: 5000,
-        isClosable: true,
-      });
-    }
   };
 
   const handleFilterPeriodChange = (newPeriod) => {
@@ -775,20 +748,30 @@ function FootfallDashboard() {
                 View & Download Report
               </MenuButton>
               <MenuList>
-                <MenuItem 
-                  onClick={() => handleDownloadReport('Excel Full Data')}
-                  icon={<Icon as={TableCellsIcon} boxSize={5} color="blue.500" />}
-                >
-                  <VStack align="start" spacing={0}>
-                    <Text fontWeight="bold">Excel - Full Data</Text>
-                    <Text fontSize="xs" color="gray.500">Complete records with all columns</Text>
-                  </VStack>
-                </MenuItem>
+                {[
+                  { type: 'excel-full', icon: TableCellsIcon, color: 'blue.500', title: 'Excel - Full Data', note: 'Daily breakdown and every visit' },
+                  { type: 'excel-summary', icon: DocumentTextIcon, color: 'green.500', title: 'Excel - Summary', note: 'Totals by batch, stay length and weekday' },
+                  { type: 'pdf', icon: ChartBarIcon, color: 'purple.500', title: 'PDF - Visual Summary', note: 'Charts and top visitors' },
+                ].map((r) => (
+                  <MenuItem key={r.type} onClick={() => openPreview(r.type)} icon={<Icon as={r.icon} boxSize={5} color={r.color} />}>
+                    <VStack align="start" spacing={0}>
+                      <Text fontWeight="bold">{r.title}</Text>
+                      <Text fontSize="xs" color="gray.500">{r.note}</Text>
+                    </VStack>
+                  </MenuItem>
+                ))}
               </MenuList>
             </Menu>
           </HStack>
         </CardBody>
       </Card>
+
+      <ReportPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={onPreviewClose}
+        reportType={previewType}
+        filters={isPreviewOpen ? buildReportFilters() : undefined}
+      />
 
       {/* Loading State */}
       {isLoading && (
