@@ -24,5 +24,6 @@ module.exports = {
     }
   },
   testTimeout: 30000,
+  globalSetup: '<rootDir>/tests/globalSetup.js',
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js']
 };

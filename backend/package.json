@@ -4,12 +4,13 @@
   "description": "Server side code of HMS",
   "main": "index.js",
   "scripts": {
-    "test": "NODE_ENV=test jest --runInBand --detectOpenHandles",
+    "test": "NODE_ENV=test jest --runInBand",
     "test:watch": "NODE_ENV=test jest --watch --runInBand",
     "test:coverage": "NODE_ENV=test jest --coverage --runInBand",
     "start": "nodemon app.js",
     "init-admin": "node scripts/init-admin.js",
-    "create-user": "node scripts/create-user.js"
+    "create-user": "node scripts/create-user.js",
+    "db:migrate": "node db/migrate.js"
   },
   "author": "",
   "license": "ISC",

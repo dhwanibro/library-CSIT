@@ -47,12 +47,6 @@ global.setTimeout = (...args) => {
   return id;
 };
 
-beforeAll(async () => {
-  // Temporary until migrations exist (Task 2 replaces this with a globalSetup)
-  const sequelize = require('../config/database');
-  await sequelize.query('CREATE SCHEMA IF NOT EXISTS library_test');
-});
-
 afterAll(async () => {
   // Clear all intervals and timeouts
   intervals.forEach(clearInterval);
