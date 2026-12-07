@@ -157,7 +157,6 @@ All `/api/library/*` and `/api/reports/*` routes need a valid access token. Quer
 | Live | `occupancy/live`, `batch-wise-count`, `hourly-entries`, `duration-distribution`, `latest-entries`, `peak-hour`, `gender-distribution`, `current-hour`, `duration-statistics`, `dashboard-summary`, `active-sessions` |
 | Historical | `footfall-data`, `footfall-filtered`, `footfall-summary`, `hourly-pattern`, `top-users`, `batch-comparison`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization` |
 | Reports | `GET /api/library/report-preview`, `generate-excel-full`, `generate-excel-summary`, `generate-pdf-visual`, `POST generate-dashboard-pdf`, `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM` |
-| Access log | `GET` and `POST /api/library/database-access` |
 | Forecast | `GET /api/forecast/daily?days=` (1–28), `GET /api/forecast/hourly?date=` (today to 4 weeks ahead); `status: insufficient_history` until there are 3 of each weekday |
 | People (admins) | `GET /api/people/search?q=&type=&batch=&limit=`, `GET /api/people/:code` |
 | Assistant | `GET /api/assistant/status`, `POST /api/assistant/ask` (Gemini; 503 `AI_NOT_CONFIGURED` without a key) |
@@ -181,7 +180,7 @@ The backend tests need the PostgreSQL database from step 2. They never touch the
 backend/
   app.js                 Express app: CORS, helmet, routes, JSON errors, /api/health
   config/database.js     The single Sequelize (PostgreSQL) connection and type parsers
-  controllers/library/   live.js, historical.js, reports.js, databaseAccess.js
+  controllers/library/   live.js, historical.js, reports.js
   controllers/reportController.js   /api/reports/monthly
   db/migrations/         001–008 SQL migrations; db/migrate.js applies them
   controllers/peopleController.js, assistantController.js; services/ai/gemini.js

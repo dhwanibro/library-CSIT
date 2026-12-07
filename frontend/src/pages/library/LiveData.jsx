@@ -25,24 +25,10 @@ import {
   useToast,
   Input,
   Button,
-  NumberInput,
-  NumberInputField,
-  NumberInputStepper,
-  NumberIncrementStepper,
-  NumberDecrementStepper,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  ModalCloseButton,
-  useDisclosure,
 } from '@chakra-ui/react';
 import {
   UserGroupIcon,
   ClockIcon,
-  AcademicCapIcon,
   UserIcon,
   ArrowTrendingUpIcon,
 } from '@heroicons/react/24/outline';
@@ -132,12 +118,6 @@ function LiveData() {
     max_duration_formatted: '0.0',
     total_tracked: 0
   });
-
-  // Database Access state
-  const [databaseAccess, setDatabaseAccess] = useState(0);
-  const [databaseAccessInput, setDatabaseAccessInput] = useState('0');
-  const [isSavingDbAccess, setIsSavingDbAccess] = useState(false);
-  const { isOpen: isDbAccessOpen, onOpen: onDbAccessOpen, onClose: onDbAccessClose } = useDisclosure();
 
   // Color mapping for batches
   const batchColors = {
@@ -250,19 +230,6 @@ function LiveData() {
         const durationStatsData = await libraryService.getDurationStatistics();
         setDurationStats(durationStatsData);
 
-        // Fetch database access for today
-        const today = new Date().toISOString().split('T')[0];
-        try {
-          const dbAccessData = await libraryService.getDatabaseAccess({ date: today });
-          const count = dbAccessData.access_count || 0;
-          setDatabaseAccess(count);
-          setDatabaseAccessInput(count.toString());
-        } catch (error) {
-          console.error('Failed to fetch database access:', error);
-          setDatabaseAccess(0);
-          setDatabaseAccessInput('0');
-        }
-
         setLastUpdated(new Date());
         if (isFirstLoad) {
           setIsLoading(false);
@@ -294,47 +261,10 @@ function LiveData() {
     return () => clearInterval(interval);
   }, []); // Empty dependency array - only run once on mount
 
-  // Handle database access save
-  const handleSaveDatabaseAccess = async () => {
-    try {
-      setIsSavingDbAccess(true);
-      const count = parseInt(databaseAccessInput) || 0;
-      const today = new Date().toISOString().split('T')[0];
-      
-      await libraryService.saveDatabaseAccess(today, count);
-      setDatabaseAccess(count);
-      onDbAccessClose();
-      
-      toast({
-        title: 'Database Access Saved',
-        description: `Count updated to ${count}`,
-        status: 'success',
-        duration: 3000,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Failed to save database access:', error);
-      toast({
-        title: 'Save Failed',
-        description: error.message || 'Failed to save database access count',
-        status: 'error',
-        duration: 5000,
-        isClosable: true,
-      });
-    } finally {
-      setIsSavingDbAccess(false);
-    }
-  };
-
-  const handleOpenDbAccessEdit = () => {
-    setDatabaseAccessInput(databaseAccess.toString());
-    onDbAccessOpen();
-  };
-
   return (
     <Box mt={6}>
       {/* Live Count Overview */}
-      <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 5 }} spacing={6} mb={6}>
+      <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={6} mb={6}>
         <StatCard
           title="Total Live Count"
           value={isLoading ? <Spinner size="sm" /> : liveCount}
@@ -363,15 +293,6 @@ function LiveData() {
           icon={ClockIcon}
           color="orange"
           subtitle="Today's average"
-        />
-        <StatCard
-          title="Database Access"
-          value={isLoading ? <Spinner size="sm" /> : databaseAccess}
-          icon={AcademicCapIcon}
-          color="teal"
-          subtitle="Site visits today"
-          isEditable={true}
-          onEdit={handleOpenDbAccessEdit}
         />
       </SimpleGrid>
 
@@ -665,46 +586,6 @@ function LiveData() {
         </Card>
       </SimpleGrid>
 
-      {/* Database Access Edit Modal */}
-      <Modal isOpen={isDbAccessOpen} onClose={onDbAccessClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Edit Database Access</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <VStack spacing={4} align="stretch">
-              <Text fontSize="sm" color="gray.600">
-                Enter the database/site access count for today ({new Date().toLocaleDateString()})
-              </Text>
-              <NumberInput 
-                value={databaseAccessInput} 
-                onChange={(valueString) => setDatabaseAccessInput(valueString)}
-                min={0}
-                max={999999}
-              >
-                <NumberInputField placeholder="Enter count" />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" mr={3} onClick={onDbAccessClose}>
-              Cancel
-            </Button>
-            <Button 
-              colorScheme="teal" 
-              onClick={handleSaveDatabaseAccess}
-              isLoading={isSavingDbAccess}
-              loadingText="Saving..."
-            >
-              Save
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </Box>
   );
 }

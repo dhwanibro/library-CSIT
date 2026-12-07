@@ -651,23 +651,6 @@ class LibraryService {
   }
 
   /**
-   * ========== DATABASE ACCESS ENDPOINTS ==========
-   */
-
-  /**
-   * Get database access count for a date, date range, or month
-   * GET /api/library/database-access
-   * 
-   * @param {Object} params - Query parameters
-   * @param {string} [params.date] - Single date (YYYY-MM-DD)
-   * @param {string} [params.startDate] - Start date for range (YYYY-MM-DD)
-   * @param {string} [params.endDate] - End date for range (YYYY-MM-DD)
-   * @param {number} [params.month] - Month (1-12)
-   * @param {number} [params.year] - Year (e.g., 2025)
-   * 
-   * Returns: Database access count(s)
-   */
-  /**
    * Every section of the report preview, computed by the API from real data
    * GET /api/library/report-preview?startDate&endDate&batch&gender
    */
@@ -682,43 +665,6 @@ class LibraryService {
       return resp.data;
     } catch (err) {
       throw new Error(err.response?.data?.message || err.message || 'Failed to load the report preview');
-    }
-  }
-
-  async getDatabaseAccess(params) {
-    try {
-      const queryParams = new URLSearchParams(
-        Object.entries(params).filter(([_, v]) => v !== undefined && v !== null && v !== '')
-      );
-      const resp = await axios.get(`${API_BASE_URL}/library/database-access?${queryParams}`, {
-        headers: this.getAuthHeaders()
-      });
-      return resp.data;
-    } catch (err) {
-      console.error('getDatabaseAccess error', err);
-      throw new Error(err.response?.data?.message || err.message || 'Failed to fetch database access');
-    }
-  }
-
-  /**
-   * Save or update database access count for a specific date
-   * POST /api/library/database-access
-   * 
-   * @param {string} date - Date (YYYY-MM-DD)
-   * @param {number} access_count - Access count (non-negative integer)
-   * 
-   * Returns: Success message with saved data
-   */
-  async saveDatabaseAccess(date, access_count) {
-    try {
-      const resp = await axios.post(`${API_BASE_URL}/library/database-access`, 
-        { date, access_count },
-        { headers: this.getAuthHeaders() }
-      );
-      return resp.data;
-    } catch (err) {
-      console.error('saveDatabaseAccess error', err);
-      throw new Error(err.response?.data?.message || err.message || 'Failed to save database access');
     }
   }
 }

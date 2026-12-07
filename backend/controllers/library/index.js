@@ -2,7 +2,6 @@
 const live = require('./live');
 const historical = require('./historical');
 const reports = require('./reports');
-const databaseAccess = require('./databaseAccess');
 
 const pick = (mod, names) => Object.fromEntries(names.map((n) => [n, mod[n]]));
 
@@ -14,5 +13,4 @@ module.exports = {
     'getCapacityUtilization', 'getOccupancyRate',
   ]),
   ...reports,
-  ...databaseAccess,
 };

@@ -109,7 +109,6 @@ function FootfallDashboard() {
   const [peakDayData, setPeakDayData] = useState(null);
   const [capacityData, setCapacityData] = useState(null);
   const [availableBatches, setAvailableBatches] = useState([]);
-  const [databaseAccessCount, setDatabaseAccessCount] = useState(0);
   
   // Ref for PDF generation
   const dashboardRef = useRef(null);
@@ -345,16 +344,6 @@ function FootfallDashboard() {
         console.log('🔍 Gender filter value:', selectedGender, '| Batch filter value:', selectedBatch);
 
         // Fetch all data in parallel
-        // Prepare database access params (date-based only, no demographic filters)
-        let dbAccessParams = {};
-        if (filterPeriod === 'day' && selectedDate) {
-          dbAccessParams = { date: selectedDate };
-        } else if (filterPeriod === 'custom' && filters.startDate && filters.endDate) {
-          dbAccessParams = { startDate: filters.startDate, endDate: filters.endDate };
-        } else if (filterPeriod === 'month' && selectedMonth && selectedYear) {
-          dbAccessParams = { month: selectedMonth, year: selectedYear };
-        }
-
         const [
           footfallSummary,
           topUsers,
@@ -366,7 +355,6 @@ function FootfallDashboard() {
           occupancyRate,
           peakDay,
           capacity,
-          databaseAccess,
         ] = await Promise.allSettled([
           // All footfall-related APIs use filters (includes batch & gender)
           libraryService.getFootfallSummary(filters),
@@ -384,8 +372,6 @@ function FootfallDashboard() {
           libraryService.getOccupancyRate(filters),
           (filterPeriod === 'month' || filterPeriod === 'custom') ? libraryService.getPeakDay(filters) : Promise.resolve(null),
           libraryService.getCapacityUtilization(filters),
-          // Database access uses date-only params (no demographic filters)
-          Object.keys(dbAccessParams).length > 0 ? libraryService.getDatabaseAccess(dbAccessParams) : Promise.resolve({ total: 0 }),
         ]);
 
         // Process footfall summary data
@@ -469,14 +455,6 @@ function FootfallDashboard() {
           console.log('✅ Capacity data loaded:', capacity.value);
         }
 
-        if (databaseAccess.status === 'fulfilled' && databaseAccess.value) {
-          const dbData = databaseAccess.value;
-          const count = dbData.total !== undefined ? dbData.total : (dbData.access_count !== undefined ? dbData.access_count : 0);
-          setDatabaseAccessCount(count);
-          console.log('✅ Database access loaded:', count);
-        } else {
-          setDatabaseAccessCount(0);
-        }
 
       } catch (error) {
         console.error('❌ Error fetching footfall data:', error);
@@ -803,11 +781,9 @@ function FootfallDashboard() {
             weeklyData={weeklyData}
             peakDayData={peakDayData}
             capacityData={capacityData}
-            databaseAccessCount={databaseAccessCount}
             selectedDate={selectedDate}
             selectedBatch={selectedBatch}
             selectedGender={selectedGender}
-            onDatabaseAccessUpdate={setDatabaseAccessCount}
             key={`stats-${JSON.stringify(footfallData)}`}
           />
 

@@ -171,7 +171,7 @@ The temporary demo mode (in-browser mock API, `npm run demo`, `dist-demo/`) has 
 
 | File | | Change |
 |---|---|---|
-| `backend/controllers/library/` | 🆕 | The old controller split into `live.js`, `historical.js`, `reports.js`, `databaseAccess.js`. All SQL uses replacements, never string concatenation. Capacity utilisation and the PDF summary use real figures |
+| `backend/controllers/library/` | 🆕 | The old controller split into `live.js`, `historical.js`, `reports.js` (`databaseAccess.js` was removed later, see below). All SQL uses replacements, never string concatenation. Capacity utilisation and the PDF summary use real figures |
 | `backend/routes/reportRoutes.js`, `controllers/reportController.js` | 🆕 | `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM`, same shape as the old JSON |
 | `GET /api/library/report-preview` | 🆕 | The numbers behind a report, shown before downloading |
 | `backend/middleware/validateQuery.js` | 🆕 | Bad dates, ranges, limits, months, genders, batches or filter types → `400 BAD_REQUEST` |
@@ -232,6 +232,10 @@ Setup for the library and IT is in [KOHA_SETUP.md](KOHA_SETUP.md). Everything is
 | `src/pages/Assistant.jsx` | ✏️ | Shows "Gemini AI · free tier" when the API has a key, with a note not to type personal details |
 
 **Why only aggregate data goes to Gemini:** on the free tier, Google may use prompts and answers to improve its products, and people may review them. A paid key (Cloud billing on the same project) changes that. The code is the same either way.
+
+### 4.8 "Database Access" tile removed (December 2026)
+
+The "Database Access · Site visits today" tile on Live now and Footfall analytics was a number staff typed in by hand. It wasn't measured, so it read like a real count when it wasn't. The tile, its edit dialog, `GET/POST /api/library/database-access` and `controllers/library/databaseAccess.js` are removed. The `database_access` table is kept, so any numbers already entered are still in the database.
 
 ---
 
@@ -348,7 +352,6 @@ The controllers return exactly these fields, and the backend tests check them. D
 | `GET /api/library/latest-entries` | Live | `person_name, employee_code, batch, gender, minutes_in_library, entry_time_formatted, department_name` |
 | `GET /api/library/duration-distribution`, `gender-distribution`, `current-hour`, `duration-statistics` | Live | see the views in `backend/db/migrations/003_library_views.sql` |
 | `GET /api/library/footfall-summary`, `footfall-filtered`, `top-users`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization`, `batch-comparison` | Footfall | the column names in `backend/controllers/library/historical.js` |
-| `GET/POST /api/library/database-access` | Live, Footfall | `{date, access_count}` or `{data:[{access_date, access_count}], total}` |
 | `GET /api/library/report-preview` | Footfall report modal | `summary`, `batches`, `gender`, `duration`, `weekdays`, `hourly`, `top_users` and more for the chosen filters |
 | `GET /api/library/generate-excel-*`, `generate-pdf-visual`, `POST generate-dashboard-pdf` | Footfall report modal | binary file (blob) |
 | `GET /api/reports/monthly?from=&to=` | Overview, Monthly report, Assistant | `{months, collection, subjects, usage}`, the same shape as the old `monthlyReport.json` |

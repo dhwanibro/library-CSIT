@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   SimpleGrid,
   Card,
@@ -15,97 +14,23 @@ import {
   Text,
   Badge,
   useColorModeValue,
-  Button,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  ModalCloseButton,
-  NumberInput,
-  NumberInputField,
-  NumberInputStepper,
-  NumberIncrementStepper,
-  NumberDecrementStepper,
-  useDisclosure,
-  useToast,
 } from '@chakra-ui/react';
 import {
   UserGroupIcon,
   ClockIcon,
   ChartBarIcon,
   CalendarIcon,
-  AcademicCapIcon,
 } from '@heroicons/react/24/outline';
-import { libraryService } from '../../services/libraryService';
 
 /**
  * FootfallStats - Displays overview statistics
- * Props: footfallData, filterPeriod, hourlyData, weeklyData, peakDayData, capacityData, databaseAccessCount, selectedDate, selectedBatch, selectedGender, onDatabaseAccessUpdate
+ * Props: footfallData, filterPeriod, hourlyData, weeklyData, peakDayData, capacityData, selectedDate, selectedBatch, selectedGender
  */
-function FootfallStats({ footfallData, filterPeriod, hourlyData, weeklyData, peakDayData, capacityData, databaseAccessCount = 0, selectedDate, selectedBatch, selectedGender, onDatabaseAccessUpdate }) {
+function FootfallStats({ footfallData, filterPeriod, hourlyData, weeklyData, peakDayData, capacityData, selectedDate, selectedBatch, selectedGender }) {
   const bgColor = useColorModeValue('white', 'gray.800');
-  const toast = useToast();
-  const { isOpen: isDbAccessOpen, onOpen: onDbAccessOpen, onClose: onDbAccessClose } = useDisclosure();
-  const [databaseAccessInput, setDatabaseAccessInput] = useState('0');
-  const [isSavingDbAccess, setIsSavingDbAccess] = useState(false);
   const borderColor = useColorModeValue('gray.200', 'gray.600');
 
   console.log('📊 FootfallStats received props:', { footfallData, filterPeriod, hourlyData, weeklyData, peakDayData, capacityData });
-
-  // Handle database access edit modal open
-  const handleOpenDbAccessEdit = () => {
-    setDatabaseAccessInput(databaseAccessCount.toString());
-    onDbAccessOpen();
-  };
-
-  // Handle database access save
-  const handleSaveDatabaseAccess = async () => {
-    if (!selectedDate) {
-      toast({
-        title: 'Error',
-        description: 'No date selected for database access update',
-        status: 'error',
-        duration: 3000,
-        isClosable: true,
-      });
-      return;
-    }
-
-    try {
-      setIsSavingDbAccess(true);
-      const count = parseInt(databaseAccessInput) || 0;
-      
-      await libraryService.saveDatabaseAccess(selectedDate, count);
-      
-      // Call parent callback to update the state
-      if (onDatabaseAccessUpdate) {
-        onDatabaseAccessUpdate(count);
-      }
-      
-      onDbAccessClose();
-      
-      toast({
-        title: 'Database Access Saved',
-        description: `Count updated to ${count}`,
-        status: 'success',
-        duration: 3000,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Failed to save database access:', error);
-      toast({
-        title: 'Save Failed',
-        description: error.message || 'Failed to save database access count',
-        status: 'error',
-        duration: 5000,
-        isClosable: true,
-      });
-    } finally {
-      setIsSavingDbAccess(false);
-    }
-  };
 
   // Calculate peak hour from hourlyData
   const calculatePeakHour = () => {
@@ -200,7 +125,7 @@ function FootfallStats({ footfallData, filterPeriod, hourlyData, weeklyData, pea
   return (
     <>
       {/* Overview Stats - Row 1 */}
-      <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 5 }} spacing={6} mb={6}>
+      <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={6} mb={6}>
         <Card 
           bg={bgColor} 
           border="1px solid" 
@@ -321,46 +246,6 @@ function FootfallStats({ footfallData, filterPeriod, hourlyData, weeklyData, pea
           </CardBody>
         </Card>
 
-        <Card 
-          bg={bgColor} 
-          border="1px solid" 
-          borderColor={borderColor} 
-          shadow="md" 
-          _hover={{ shadow: 'lg', transform: 'translateY(-2px)' }} 
-          transition="all 0.2s"
-        >
-          <CardBody>
-            <Stat>
-              <HStack justify="space-between" mb={2}>
-                <HStack flex={1}>
-                  <StatLabel fontSize="sm" fontWeight="medium">Database Access</StatLabel>
-                  {filterPeriod === 'day' && selectedDate && (
-                    <Button 
-                      size="xs" 
-                      variant="ghost" 
-                      colorScheme="teal"
-                      onClick={handleOpenDbAccessEdit}
-                      leftIcon={<Text fontSize="xs">✏️</Text>}
-                    >
-                      Edit
-                    </Button>
-                  )}
-                </HStack>
-                <Icon as={AcademicCapIcon} boxSize={5} color="teal.400" />
-              </HStack>
-              <StatNumber fontSize="3xl" color="teal.500" fontWeight="bold">
-                {databaseAccessCount.toLocaleString()}
-              </StatNumber>
-              <StatHelpText>
-                {filterPeriod === 'day' && selectedDate ? (
-                  <Text fontSize="xs">Site visits on {new Date(selectedDate).toLocaleDateString()}</Text>
-                ) : (
-                  <Text fontSize="xs">Total for selected period</Text>
-                )}
-              </StatHelpText>
-            </Stat>
-          </CardBody>
-        </Card>
       </SimpleGrid>
 
       {/* Overview Stats - Row 2 */}
@@ -435,46 +320,6 @@ function FootfallStats({ footfallData, filterPeriod, hourlyData, weeklyData, pea
         </Card>
       </SimpleGrid>
 
-      {/* Database Access Edit Modal */}
-      <Modal isOpen={isDbAccessOpen} onClose={onDbAccessClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Edit Database Access</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <VStack spacing={4} align="stretch">
-              <Text fontSize="sm" color="gray.600">
-                Enter the database/site access count for {selectedDate ? new Date(selectedDate).toLocaleDateString() : 'this date'}
-              </Text>
-              <NumberInput 
-                value={databaseAccessInput} 
-                onChange={(valueString) => setDatabaseAccessInput(valueString)}
-                min={0}
-                max={999999}
-              >
-                <NumberInputField placeholder="Enter count" />
-                <NumberInputStepper>
-                  <NumberIncrementStepper />
-                  <NumberDecrementStepper />
-                </NumberInputStepper>
-              </NumberInput>
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" mr={3} onClick={onDbAccessClose}>
-              Cancel
-            </Button>
-            <Button 
-              colorScheme="teal" 
-              onClick={handleSaveDatabaseAccess}
-              isLoading={isSavingDbAccess}
-              loadingText="Saving..."
-            >
-              Save
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </>
   );
 }

@@ -10,7 +10,6 @@ describe('query validation', () => {
     '/api/library/footfall-summary?gender=%3Cscript%3E',
     '/api/library/footfall-summary?startDate=2026-12-05&endDate=2026-12-01',
     '/api/library/monthly-trend?year=1999',
-    '/api/library/database-access?month=13&year=2026',
     "/api/library/footfall-summary?batch=x'%3Bdrop%20table",
   ])('%s → 400', async (url) => {
     const res = await get(url).expect(400);

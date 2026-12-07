@@ -92,12 +92,5 @@ router.get('/report-preview', validateToken, validateLibraryQuery, libraryContro
 // Dashboard snapshot PDF (same generator as the visual PDF, filters in the body)
 router.post('/generate-dashboard-pdf', validateToken, libraryController.generateDashboardSnapshotPDF);
 
-/**
- * Database Access Endpoints
- * Manage manual entry of database/site access counts
- * AUTHENTICATION: Required
- */
-router.get('/database-access', validateToken, validateLibraryQuery, libraryController.getDatabaseAccess);
-router.post('/database-access', validateToken, libraryController.saveDatabaseAccess);
 
 module.exports = router;

@@ -1,4 +1,4 @@
-const { get, post } = require('../helpers/api');
+const { get } = require('../helpers/api');
 const { truncateLibraryData, insertPerson, insertEntry, insertExit, istDaysAgo, call } = require('../helpers/db');
 
 const day = (n) => istDaysAgo(n, 0, 0).slice(0, 10);
@@ -14,22 +14,6 @@ beforeAll(async () => {
   await insertEntry('F1', istDaysAgo(2, 15, 0)); await insertExit('F1', istDaysAgo(2, 15, 40));
   await insertEntry('A1', istDaysAgo(1, 14, 0)); await insertExit('A1', istDaysAgo(1, 18, 0));
   await call('compute_library_sessions');
-});
-
-describe('database access', () => {
-  test('POST twice upserts; GET by date and month', async () => {
-    await post('/api/library/database-access', { date: '2026-11-01', access_count: 5 }).expect(200);
-    await post('/api/library/database-access', { date: '2026-11-01', access_count: 7 }).expect(200);
-    expect((await get('/api/library/database-access?date=2026-11-01').expect(200)).body).toEqual({ date: '2026-11-01', access_count: 7 });
-    const m = await get('/api/library/database-access?month=11&year=2026').expect(200);
-    expect(m.body).toEqual({ data: [{ access_date: '2026-11-01', access_count: 7 }], total: 7 });
-  });
-
-  test('rejects bad input', async () => {
-    await post('/api/library/database-access', { date: '2026-11-01', access_count: -1 }).expect(400);
-    await post('/api/library/database-access', { date: 'nope', access_count: 1 }).expect(400);
-    await get('/api/library/database-access').expect(400);
-  });
 });
 
 describe('report preview', () => {
@@ -81,4 +65,8 @@ describe('file generators', () => {
     expect(res.headers['content-type']).toMatch(/pdf/);
     expect(res.body.slice(0, 4).toString()).toBe('%PDF');
   });
+});
+
+test('the manual "database access" counter is gone', async () => {
+  await get('/api/library/database-access?date=2026-11-01').expect(404);
 });
