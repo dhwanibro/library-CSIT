@@ -1,6 +1,6 @@
 # FLAME Library Analytics: changes, tech stack and backend integration guide
 
-**Last updated:** 6 December 2026 (PostgreSQL and real-data update, section 4.5)
+**Last updated:** 7 December 2026 (Koha integration, section 4.6; PostgreSQL and real-data update, section 4.5)
 **Codebase:** `library_codebase/` (frontend in `frontend/`, API in `backend/`)
 **Original files:** kept in `_backup_before_redesign/` for comparison and rollback
 
@@ -16,6 +16,7 @@
 | Librarian's material | Not used | FAQ → assistant answers. Monthly report spreadsheet → Monthly report page. OPAC and live-circulation links → Resources page and Overview quick links |
 | Database | MySQL, schema files run by hand | PostgreSQL, created by `setup_postgres.sh` and versioned migrations (`npm run db:migrate`); sessions built in SQL |
 | Data on screen | Some charts fell back to mock or random numbers; the monthly report was a static JSON file; a temporary demo mode faked the API | Every number comes from the API. Demo mode, mock data and random fallbacks are removed. The monthly report is served by `GET /api/reports/monthly` |
+| Koha | Not connected; the assistant could only point to the OPAC | Circulation today, collection size and book search with availability, read from Koha once it's configured ([KOHA_SETUP.md](KOHA_SETUP.md)) |
 | Backend | No JSON 404s, HTML error pages, could crash on unhandled promises, CORS open to everyone | `/api/health`, JSON-only errors that never include SQL, query validation (400), strict CORS, crash guard, Jest test suite |
 
 ---
@@ -189,6 +190,24 @@ The temporary demo mode (in-browser mock API, `npm run demo`, `dist-demo/`) has 
 | `src/pages/Overview.jsx`, `MonthlyReport.jsx`, `services/assistant/engine.js` | ✏️ | Read the report from the API instead of a bundled JSON file |
 | `FootfallCharts.jsx`, `FootfallAnalytics.jsx`, `FootfallDashboard.jsx`, `ReportPreviewModal.jsx` | ✏️ | Mock fallbacks and fake top users removed (an empty chart says so instead). The report menu opens a preview built from the API before downloading |
 
+### 4.6 Koha: circulation, collection and book search (December 2026)
+
+Setup for the library and IT is in [KOHA_SETUP.md](KOHA_SETUP.md). Everything is off until the `KOHA_*` settings are filled in, and only counts are copied, never patron data.
+
+| File | | Change |
+|---|---|---|
+| `backend/db/migrations/006_koha.sql` | 🆕 | `koha_circulation_daily` (issued, returned, renewed per day), `koha_collection_snapshots` (titles, items, on loan), `koha_sync_status` |
+| `backend/services/koha/config.js` | 🆕 | Reads `KOHA_*`. Reports run through a staff login (only the `catalogue` permission) or as public OPAC reports; the REST API uses OAuth2 client credentials or Basic auth |
+| `backend/services/koha/client.js` | 🆕 | Runs saved SQL reports (`svc/report`, re-logs in when the session expires) and searches `/api/v1/biblios` plus `/api/v1/items` for copies on the shelf. Errors are typed and never include credentials |
+| `backend/services/koha/sync.js` | 🆕 | Every `KOHA_SYNC_MINUTES` (default 5), inside the API: today's and yesterday's circulation, and today's collection snapshot. A failure is logged once and recorded; earlier figures are kept |
+| `controllers/kohaController.js`, `routes/kohaRoutes.js` | 🆕 | `GET /api/circulation/summary`, `/api/collection/summary`, `/api/catalogue/search` |
+| `backend/scripts/koha.js` | 🆕 | `npm run koha:check` (tests every setting, writes nothing), `koha:sync`, `koha:backfill -- --days N` |
+| `backend/tests/koha/`, `tests/helpers/fakeKoha.js` | 🆕 | 25 tests against a local fake Koha. Tests never read real `KOHA_*` settings |
+| `src/services/kohaService.js` | 🆕 | Frontend client for the three routes |
+| `src/pages/Overview.jsx` | ✏️ | "Circulation today": issued, returned, renewed, on loan now, with a "From Koha · updated …" badge (orange when out of date). Hidden until Koha is connected |
+| `src/services/assistant/engine.js` | ✏️ | New intent for circulation today; collection size uses live Koha figures when available; book search pulls the title or author out of the question and lists matches with copies on the shelf and catalogue links |
+| `src/components/assistant/RichText.jsx` | ✏️ | Renders `[label](https://…)` links |
+
 ---
 
 ## 5. How the pieces fit
@@ -209,6 +228,8 @@ flowchart LR
   AE --> RS
   RS -- /api/reports/monthly --> AP
   API --> DB[(PostgreSQL library_db: tables, views, session functions)]
+  API -- every 5 min: saved SQL reports --> KOHA[(Koha)]
+  API -- live: REST API book search --> KOHA
   SYNC[library_sync.py every 10 s] --> DB
   ESSL[(eSSL SQL Server gate punches)] --> SYNC
 ```
@@ -306,6 +327,11 @@ The controllers return exactly these fields, and the backend tests check them. D
 | `GET /api/library/report-preview` | Footfall report modal | `summary`, `batches`, `gender`, `duration`, `weekdays`, `hourly`, `top_users` and more for the chosen filters |
 | `GET /api/library/generate-excel-*`, `generate-pdf-visual`, `POST generate-dashboard-pdf` | Footfall report modal | binary file (blob) |
 | `GET /api/reports/monthly?from=&to=` | Overview, Monthly report, Assistant | `{months, collection, subjects, usage}`, the same shape as the old `monthlyReport.json` |
+| `GET /api/circulation/summary?date=` | Overview, Assistant | `{date, issued, returned, renewals, as_of, status}` |
+| `GET /api/collection/summary` | Overview, Assistant | `{titles, items, on_loan, as_of, status}` |
+| `GET /api/catalogue/search?q=` | Assistant | `{query, results:[{biblio_id, title, author, year, isbn, items_total, items_available, opac_url}], status}` |
+
+For the three Koha routes, `status` is `ok`, `stale`, `no_data` or `not_configured`, and figures are `null` unless real.
 
 **Testing tip:** run `npm run dev` with `VITE_API_BASE_URL` pointing at the real server, then open each page. Every failed request now shows "Unavailable · Retry" on that tile instead of breaking the page, so you can see exactly which endpoint isn't working.
 
@@ -316,10 +342,10 @@ These are designed in A3 but have no data source yet. Each one can be added with
 | Feature | UI today | What to build (A3 ref) | Where it plugs in |
 |---|---|---|---|
 | **Monthly report from live data** | `GET /api/reports/monthly` serves the librarian's imported figures (done) | Nightly aggregation job (C17) writing new months into `monthly_report_*` from the gate data | Nothing changes in the UI |
-| **Circulation (issued / returned today)** (LS-2) | Monthly averages only | Koha sync (C15) via the Koha REST API `/checkouts` (OAuth2 client credentials) or saved SQL reports, plus `GET /api/circulation/summary?date=` → `{issued, returned, renewals, as_of, status}` (E18) | Add a StatTile row on Overview and an intent in `engine.js` |
-| **Collection size** (LS-3) | From the monthly report | Koha `/items` and `/biblios` snapshot, plus `GET /api/collection/summary` (E20) | Same JSON shape idea |
-| **Live circulation system** (`http://192.168.1.79:81/`) | Link only (campus network) | Get read access (an API, or read-only DB credentials) from the library or vendor. It's on the LAN, so the sync job must run on a campus server. Credentials are still pending (the email left them blank) | Feeds the circulation endpoints above |
-| **Book availability in the assistant** | Points users to the OPAC | Koha `/biblios?q=` search through a new `GET /api/catalogue/search?q=` | Replace the `book-search` intent in `engine.js` |
+| **Circulation (issued / returned today)** (LS-2) | ✅ Built (section 4.6); waiting for Koha access | Koha settings and two saved reports ([KOHA_SETUP.md](KOHA_SETUP.md)) | Overview and assistant |
+| **Collection size** (LS-3) | ✅ Built (section 4.6); waiting for Koha access | Same | Overview and assistant |
+| **Live circulation system** (`http://192.168.1.79:81/`) | Link only (campus network) | Find out whether this is a separate system or a view of Koha. If it's Koha, section 4.6 already covers it. Credentials are still pending (the email left them blank) | Circulation endpoints |
+| **Book availability in the assistant** | ✅ Built (section 4.6); waiting for Koha access | Koha 22.11+ with an API client | Assistant |
 | **Device status and alerts** (LS-8, US-05/06/07) | Not shown | Device registry table, device monitor job every 30 s (C14), `GET /api/devices`, `/api/alerts` (E33–E39) | New Devices page, plus a strip on Overview |
 | **Footfall accuracy** (US-01/02) | Not shown | Count by the device's configured direction (ADR-0004), plus `GET /api/footfall/reconciliation?date=` (E15) | New "Footfall check" page |
 | **Forecast** (US-11) | Not shown | Nightly forecast job (C18), plus `GET /api/footfall/forecast?days=7` (E14) | Add a forecast line to the Overview chart |

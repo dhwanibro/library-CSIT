@@ -1,14 +1,14 @@
 # FLAME Library Analytics: what's done and what's next
 
-**Status as of:** 6 December 2026
+**Status as of:** 7 December 2026
 **Live site:** https://flamelibraryanalytics.in (still running the old version)
-**Code:** `library_codebase`, branch `feat/postgres-real-data` (not yet merged or deployed)
+**Code:** `library_codebase`, branch `feat/postgres-real-data`, plus the Koha work on `feat/koha` (neither merged nor deployed yet)
 
 ---
 
 ## In short
 
-The dashboard has been rebuilt and is ready to go live, but it needs the library server set up first. It now has a cleaner design, a free library assistant, the monthly report as a web page, and a hardened backend on PostgreSQL that shows **only real data**. Everything passes its tests and works end to end on a local machine.
+The dashboard has been rebuilt and is ready to go live, but it needs the library server set up first. It now has a cleaner design, a free library assistant, the monthly report as a web page, a hardened backend on PostgreSQL that shows **only real data**, and a ready-to-switch-on connection to **Koha** for circulation and book search. Everything passes its tests and works end to end on a local machine.
 
 Two things block going live:
 
@@ -58,6 +58,13 @@ Two things block going live:
 - **Reports:** Excel and PDF reports are previewed on screen before downloading. Two PDF bugs are fixed: wrong hourly data, and gender figures that only covered live data.
 - **Data sync jobs** (eSSL → database, past-data backfill, maintenance) are rewritten for PostgreSQL.
 
+### Koha connection (circulation and book search)
+- **Built and tested, waiting for Koha access.** Once connected:
+  - Overview shows books **issued, returned and renewed today**, and how many are **on loan now**
+  - the assistant answers "how many books were issued today?" and "do you have *Principles of Corporate Finance*?", saying how many copies are on the shelf and linking to the catalogue
+- **Only counts are copied** from Koha, never patron data. Until it's connected, the section stays hidden and the assistant says the catalogue isn't connected yet.
+- Setup for the library and IT is in **KOHA_SETUP.md**, including a `koha:check` command that tests each setting.
+
 ### Security hardening
 - **CORS:** only the library's own site can call the API (before, any website could).
 - **Removed** the old chatbot proxy and a login bypass it relied on.
@@ -66,7 +73,7 @@ Two things block going live:
 - **Source maps** are no longer shipped to browsers.
 
 ### Testing
-- **84 automated tests pass:** 73 backend, 7 frontend and 4 sync tests.
+- **113 automated tests pass:** 98 backend (25 of them for Koha, against a stand-in Koha), 11 frontend and 4 sync tests.
 - **A full local run confirmed:**
   - every API endpoint works with a real login
   - no page shows errors
@@ -86,6 +93,7 @@ Two things block going live:
 | Installed on the library server | ⏳ Not started (FLAME IT) |
 | eSSL gate data connection | ⏳ Waiting for credentials |
 | Past footfall data in the new database | ⏳ Not started |
+| Koha connection (circulation, book search) | ✅ Built · ⏳ waiting for two Koha reports and a login from the library |
 | Live on flamelibraryanalytics.in | ⏳ After the steps below |
 | Old Vercel demo link | ⚠️ Still online; take it down |
 
@@ -95,7 +103,7 @@ Two things block going live:
 
 ### Step 1 · Review and merge the code
 **Who:** project team
-- Review branch `feat/postgres-real-data`, then merge it into `main` and push to GitHub.
+- Review branch `feat/postgres-real-data` and then `feat/koha` (which builds on it), merge them into `main` and push to GitHub.
 - **Done when:** `main` on GitHub has the PostgreSQL version.
 
 ### Step 2 · Prepare the library server
@@ -136,6 +144,14 @@ Two things block going live:
 **Done when:** someone walks through the gate and appears on the Live page within a minute.
 
 > This step has **not been tested against the real eSSL system yet**, because the credentials don't exist. Expect a small amount of fixing here.
+
+### Step 4b · Connect Koha (optional; any time after step 3)
+**Who:** librarian (Koha side), then FLAME IT
+1. In Koha, create two saved SQL reports and a `dashboard` login with only the `catalogue` permission. Turn on the API client for book search. Exact steps and SQL: **KOHA_SETUP.md, Part A**.
+   - The OPAC is at `flamelibrary.ourlib.in`, so Koha is probably **hosted by a vendor**. The vendor may need to do or allow these steps.
+2. Put the details in the `KOHA_*` lines of `backend/.env`, then run `npm run koha:check` in `backend/` and restart the API.
+
+**Done when:** `koha:check` shows three ✅, and "Circulation today" appears on Overview.
 
 ### Step 5 · Bring in past footfall data
 **Who:** project team
@@ -182,6 +198,7 @@ Two things block going live:
 | Whether eSSL keeps past punches, and from what date | eSSL vendor | Step 5 |
 | A day of eSSL figures to compare against | Library | Step 7 |
 | Meaning of the "more than 3 hours" figure | Library | Step 7 |
+| Two saved Koha reports, a `dashboard` Koha login, an API client; Koha's version and staff address | Library / Koha vendor | Step 4b |
 
 ---
 
@@ -191,8 +208,6 @@ These come from the A3 design. None of them blocks going live.
 
 | Feature | What it needs |
 |---|---|
-| Books issued and returned today | Access to the Koha library system (API or read-only database); the live circulation system credentials are still pending |
-| Book availability in the assistant | Koha catalogue search |
 | Monthly report updated automatically | A nightly job that builds new months from the gate data |
 | Gate device status and alerts | A device list and a monitoring job |
 | Footfall forecast | A nightly forecasting job |
@@ -208,4 +223,5 @@ These come from the A3 design. None of them blocks going live.
 | `README.md` | Setup, commands, API list, troubleshooting |
 | `PROJECT_CHANGES_AND_INTEGRATION.md` | Every change from the original code, tech stack, server and Apache setup, endpoint contract |
 | `LOGIN_FIX_AND_REDESIGN.md` | The login fix and the redesign |
+| `KOHA_SETUP.md` | Connecting Koha: steps for the library and IT, troubleshooting |
 | `backend/.env.example` | Every setting, explained |

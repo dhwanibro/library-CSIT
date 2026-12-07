@@ -6,7 +6,8 @@ Live and historical footfall analytics for the FLAME University library, built f
 - **Historical analytics**: footfall summaries, hourly and weekly patterns, monthly trend, top users, capacity utilisation.
 - **Monthly report**: the librarian's monthly figures, stored in the database and served at `/api/reports/monthly`.
 - **Reports**: Excel (full and summary) and a visual PDF, with an on-screen preview first.
-- **Library assistant**: a free assistant that runs in the browser and answers from the FAQ, the monthly report and the live API. No API key is needed.
+- **Circulation and catalogue (Koha)**: books issued, returned and renewed today, collection size, and book search with copies on the shelf. Shown once Koha is connected; see [KOHA_SETUP.md](KOHA_SETUP.md).
+- **Library assistant**: a free assistant that runs in the browser and answers from the FAQ, the monthly report, the live API and the catalogue. No API key is needed.
 
 Every number on screen comes from the API. There is no demo mode, and no mock or random data.
 
@@ -19,7 +20,12 @@ eSSL gate server (SQL Server)
 PostgreSQL  library_db  ── tables, v_* views, session functions (backend/db/migrations)
    ▲
    │  Sequelize (pg)
-backend/  Express API on :3001  ── /api/auth, /api/library, /api/reports, /api/health
+backend/  Express API on :3001  ── /api/auth, /api/library, /api/reports, /api/health,
+   │                                /api/circulation, /api/collection, /api/catalogue
+   │  every 5 min: saved SQL reports (counts)   ·   live: REST API (book search)
+   ▼
+Koha (library catalogue and circulation)
+   ▲
    ▲
    │  axios (VITE_API_BASE_URL)
 frontend/  React 18 + Vite + Chakra UI
@@ -115,6 +121,8 @@ cd frontend && npm ci && npm run build      # copy dist/ to the web server's doc
 ./start-services.sh                         # starts library-backend with PM2
 ```
 
+Koha (circulation, collection, book search) is optional: fill the `KOHA_*` values, run `npm run koha:check` in `backend/`, then restart the API. Full steps in [KOHA_SETUP.md](KOHA_SETUP.md).
+
 Start the sync job only after the `ESSL_*` values are in `backend/.env`:
 
 ```bash
@@ -146,6 +154,7 @@ All `/api/library/*` and `/api/reports/*` routes need a valid access token. Quer
 | Historical | `footfall-data`, `footfall-filtered`, `footfall-summary`, `hourly-pattern`, `top-users`, `batch-comparison`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization` |
 | Reports | `GET /api/library/report-preview`, `generate-excel-full`, `generate-excel-summary`, `generate-pdf-visual`, `POST generate-dashboard-pdf`, `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM` |
 | Access log | `GET` and `POST /api/library/database-access` |
+| Koha | `GET /api/circulation/summary?date=`, `GET /api/collection/summary`, `GET /api/catalogue/search?q=` (each answers `status: not_configured` until Koha is set up) |
 
 CORS allows `FRONTEND_URL`, the origins in `CORS_ORIGINS` and, outside production, localhost. Any other origin gets a 403.
 
@@ -167,9 +176,11 @@ backend/
   config/database.js     The single Sequelize (PostgreSQL) connection and type parsers
   controllers/library/   live.js, historical.js, reports.js, databaseAccess.js
   controllers/reportController.js   /api/reports/monthly
-  db/migrations/         001–005 SQL migrations; db/migrate.js applies them
+  db/migrations/         001–006 SQL migrations; db/migrate.js applies them
+  services/koha/         Koha client, settings and the 5-minute sync
+  controllers/kohaController.js, routes/kohaRoutes.js   /api/circulation, /api/collection, /api/catalogue
   middleware/            auth, validateQuery
-  scripts/               setup_postgres.sh, init-admin, create-user, import-monthly-report, seed-dev-data
+  scripts/               setup_postgres.sh, init-admin, create-user, import-monthly-report, seed-dev-data, koha
   sync/                  eSSL → PostgreSQL jobs (Python)
   tests/                 Jest suites
 frontend/
@@ -195,3 +206,4 @@ ecosystem.config.js      PM2 apps: library-backend, library-sync
 | Dashboards are empty | The sync job is running (`pm2 logs library-sync`), or run `npm run seed:dev` in development |
 | Times are 5 h 30 min off | The database time zone is `Asia/Kolkata` (re-run `setup_postgres.sh`) |
 | Excel or PDF download fails | `uv` is on the PATH, or set `UV_BINARY` |
+| No "Circulation today" on Overview | Koha isn't configured, or check `npm run koha:check` (see [KOHA_SETUP.md](KOHA_SETUP.md)) |
