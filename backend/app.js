@@ -20,6 +20,8 @@ const sequelize = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 const libraryRoutes = require('./routes/libraryRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const kohaRoutes = require('./routes/kohaRoutes');
+const { startKohaScheduler } = require('./services/koha/sync');
 
 const app = express();
 app.use(helmet());
@@ -58,6 +60,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/library', libraryRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api', kohaRoutes); // /api/circulation, /api/collection, /api/catalogue
 
 // Health check: lets the login page tell "server down" apart from "wrong password"
 app.get('/api/health', async (req, res) => {
@@ -140,6 +143,8 @@ const startServer = async () => {
   const server = createServer();
   return server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
+    // Koha circulation and collection figures (does nothing until Koha is configured)
+    startKohaScheduler({ sequelize });
   });
 };
 

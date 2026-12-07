@@ -5,6 +5,8 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 // Tests always run in their own schema inside library_db (library_app cannot create databases)
 process.env.DB_SCHEMA = 'library_test';
 process.env.NODE_ENV = 'test';
+// Never reach a real Koha from tests; the Koha tests point these at a local fake
+Object.keys(process.env).filter((k) => k.startsWith('KOHA_')).forEach((k) => delete process.env[k]);
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key-for-testing';
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-32-characters';
 // Same default the test helpers use when encrypting tokens; the auth code requires it to be set
