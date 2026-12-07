@@ -21,6 +21,8 @@ const authRoutes = require('./routes/authRoutes');
 const libraryRoutes = require('./routes/libraryRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const kohaRoutes = require('./routes/kohaRoutes');
+const peopleRoutes = require('./routes/peopleRoutes');
+const assistantRoutes = require('./routes/assistantRoutes');
 const { startKohaScheduler } = require('./services/koha/sync');
 
 const app = express();
@@ -61,6 +63,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/library', libraryRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api', kohaRoutes); // /api/circulation, /api/collection, /api/catalogue
+app.use('/api/people', peopleRoutes); // admins only
+app.use('/api/assistant', assistantRoutes);
 
 // Health check: lets the login page tell "server down" apart from "wrong password"
 app.get('/api/health', async (req, res) => {

@@ -16,7 +16,8 @@
     "seed:dev": "node scripts/seed-dev-data.js",
     "koha:check": "node scripts/koha.js check",
     "koha:sync": "node scripts/koha.js sync",
-    "koha:backfill": "node scripts/koha.js backfill"
+    "koha:backfill": "node scripts/koha.js backfill",
+    "ai:check": "node scripts/ai-check.js"
   },
   "author": "",
   "license": "ISC",
