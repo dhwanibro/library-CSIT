@@ -1,4 +1,4 @@
--- 006_koha.sql — figures copied from the Koha library system (circulation and collection size).
+-- 007_koha.sql — figures copied from the Koha library system (circulation and collection size).
 -- Filled by services/koha/sync.js; read by /api/circulation and /api/collection.
 -- Counts only: no patron or loan-level data is stored.
 

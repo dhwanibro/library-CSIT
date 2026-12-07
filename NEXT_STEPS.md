@@ -1,19 +1,20 @@
 # FLAME Library Analytics: what's done and what's next
 
 **Status as of:** 7 December 2026
-**Live site:** https://flamelibraryanalytics.in (still running the old version)
-**Code:** `library_codebase`, latest branch `feat/people-search-gemini`, which includes `feat/koha` and `feat/postgres-real-data` (not yet merged or deployed)
+**Live site:** https://flamelibraryanalytics.in (the PostgreSQL version is live since 6 Dec 2026; how it runs is in **CONTEXT.md**)
+**Code:** `main` is what's deployed. Branch `feat/people-search-gemini` adds Koha, people lookup and Gemini on top of it (not merged or deployed yet)
 
 ---
 
 ## In short
 
-The dashboard has been rebuilt and is ready to go live, but it needs the library server set up first. It now has a cleaner design, a free library assistant, the monthly report as a web page, a hardened backend on PostgreSQL that shows **only real data**, and a ready-to-switch-on connection to **Koha** for circulation and book search. Everything passes its tests and works end to end on a local machine.
+The rebuilt dashboard is **live**. It runs on PostgreSQL with real gate data from eSSL, behind a Cloudflare tunnel, and shows **only real data**. **CONTEXT.md** explains the server.
 
-Two things block going live:
+Ready on a branch, but not yet deployed:
 
-1. **The new version has to be installed on the library server** (FLAME IT).
-2. **The new version needs access to the eSSL gate system**, which is where the footfall data comes from. The credentials haven't been provided yet.
+- **Koha connection:** books issued and returned today, and book search. It needs two Koha reports and a login from the library.
+- **People lookup for admins:** find a student, faculty or staff member and see their visits.
+- **Gemini AI in the assistant:** optional, and needs a free API key.
 
 ---
 
@@ -106,13 +107,14 @@ Two things block going live:
 | PostgreSQL backend and real-data frontend | ✅ Done and tested locally |
 | Security fixes | ✅ Done |
 | Documentation (setup, API, integration guide) | ✅ Done |
-| Installed on the library server | ⏳ Not started (FLAME IT) |
-| eSSL gate data connection | ⏳ Waiting for credentials |
-| Past footfall data in the new database | ⏳ Not started |
+| Installed on the library server | ✅ Live since 6 Dec 2026 (Podman + PM2 + Cloudflare tunnel; see CONTEXT.md) |
+| eSSL gate data connection | ✅ Syncing every 10 s |
+| Past footfall data in the new database | ⏳ Not started (`historical_backfill.py` not run yet) |
+| Deploy Koha, people lookup and Gemini (branch `feat/people-search-gemini`) | ⏳ Merge, then follow the deploy recipe in CONTEXT.md section 7 |
 | Koha connection (circulation, book search) | ✅ Built · ⏳ waiting for two Koha reports and a login from the library |
 | People lookup (admins) | ✅ Done |
 | Gemini fallback for the assistant | ✅ Built · ⏳ add a free key (step 4c) |
-| Live on flamelibraryanalytics.in | ⏳ After the steps below |
+| Live on flamelibraryanalytics.in | ✅ Live |
 | Old Vercel demo link | ⚠️ Still online; take it down |
 
 ---

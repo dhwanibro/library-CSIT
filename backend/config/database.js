@@ -16,6 +16,7 @@ const PARSERS = new Map([
 PARSERS.forEach((fn, oid) => types.setTypeParser(oid, fn));
 
 const schema = process.env.DB_SCHEMA || 'public';
+const statementTimeoutMs = Math.max(1000, Number(process.env.DB_STATEMENT_TIMEOUT_MS) || 120000);
 if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
   throw new Error(`Invalid DB_SCHEMA "${schema}"`);
 }
@@ -32,7 +33,9 @@ const sequelize = new Sequelize(
     timezone: 'Asia/Kolkata', // Sequelize runs SET TIME ZONE 'Asia/Kolkata' on each connection
     pool: { max: 10, min: 0, acquire: 30000, idle: 10000 },
     dialectOptions: {
-      options: `-c search_path=${schema} -c TimeZone=Asia/Kolkata`,
+      // jit=off: JIT compile time (seconds) costs more than these queries; statement_timeout stops a
+      // query nobody is waiting for any more (a closed browser tab) from running for minutes.
+      options: `-c search_path=${schema} -c TimeZone=Asia/Kolkata -c jit=off -c statement_timeout=${statementTimeoutMs}`,
     },
   },
 );

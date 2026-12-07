@@ -181,7 +181,7 @@ backend/
   config/database.js     The single Sequelize (PostgreSQL) connection and type parsers
   controllers/library/   live.js, historical.js, reports.js, databaseAccess.js
   controllers/reportController.js   /api/reports/monthly
-  db/migrations/         001–007 SQL migrations; db/migrate.js applies them
+  db/migrations/         001–008 SQL migrations; db/migrate.js applies them
   controllers/peopleController.js, assistantController.js; services/ai/gemini.js
   services/koha/         Koha client, settings and the 5-minute sync
   controllers/kohaController.js, routes/kohaRoutes.js   /api/circulation, /api/collection, /api/catalogue

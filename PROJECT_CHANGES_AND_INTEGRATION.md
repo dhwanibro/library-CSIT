@@ -197,7 +197,7 @@ Setup for the library and IT is in [KOHA_SETUP.md](KOHA_SETUP.md). Everything is
 
 | File | | Change |
 |---|---|---|
-| `backend/db/migrations/006_koha.sql` | 🆕 | `koha_circulation_daily` (issued, returned, renewed per day), `koha_collection_snapshots` (titles, items, on loan), `koha_sync_status` |
+| `backend/db/migrations/007_koha.sql` | 🆕 | `koha_circulation_daily` (issued, returned, renewed per day), `koha_collection_snapshots` (titles, items, on loan), `koha_sync_status` |
 | `backend/services/koha/config.js` | 🆕 | Reads `KOHA_*`. Reports run through a staff login (only the `catalogue` permission) or as public OPAC reports; the REST API uses OAuth2 client credentials or Basic auth |
 | `backend/services/koha/client.js` | 🆕 | Runs saved SQL reports (`svc/report`, re-logs in when the session expires) and searches `/api/v1/biblios` plus `/api/v1/items` for copies on the shelf. Errors are typed and never include credentials |
 | `backend/services/koha/sync.js` | 🆕 | Every `KOHA_SYNC_MINUTES` (default 5), inside the API: today's and yesterday's circulation, and today's collection snapshot. A failure is logged once and recorded; earlier figures are kept |
@@ -216,7 +216,7 @@ Setup for the library and IT is in [KOHA_SETUP.md](KOHA_SETUP.md). Everything is
 | File | | Change |
 |---|---|---|
 | `backend/controllers/peopleController.js`, `routes/peopleRoutes.js` | 🆕 | `GET /api/people/search` (every word of the name, or ID, student number or email; filter by type or batch) and `GET /api/people/:code` (summary, last 12 months, recent visits). `validateToken` + `requireAdmin`. Returns only name, IDs, batch, type, gender, designation, status and email, never home, family, phone, date of birth or photo |
-| `backend/db/migrations/007_people_lookup.sql` | 🆕 | `people_lookup_audit` (who searched or opened whom, and when) and an index for a person's visits |
+| `backend/db/migrations/008_people_lookup.sql` | 🆕 | `people_lookup_audit` (who searched or opened whom, and when) and an index for a person's visits |
 | `src/pages/People.jsx`, `src/services/peopleService.js` | 🆕 | `/people` and `/people/:code`: search with type filter, results with "Inside" badges, profile with stat tiles, monthly chart and recent visits. In the sidebar under Admin, for admins only |
 
 "Inside now" means an open visit whose library day (closing at 02:00) hasn't ended. An open visit from an earlier day is shown as "No exit".

@@ -9,6 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 
 const isProduction = process.env.NODE_ENV === 'production';
 if (isProduction && String(process.env.AUTH_DEV_LOG_CODES).toLowerCase() === 'true') {
@@ -27,6 +28,7 @@ const { startKohaScheduler } = require('./services/koha/sync');
 
 const app = express();
 app.use(helmet());
+app.use(compression());
 app.use(cookieParser());
 
 // ---------------------------------------------------------------- CORS
@@ -85,6 +87,28 @@ app.use('/api', (req, res) => {
   res.status(404).json({ code: 'NOT_FOUND', message: `No API route for ${req.method} ${req.originalUrl}` });
 });
 
+// Serve the built frontend from the same process (set FRONTEND_DIST to the frontend/dist folder).
+// Hashed assets are cached for a year; index.html is never cached so a new build shows up at once.
+const frontendDist = process.env.FRONTEND_DIST ? path.resolve(process.env.FRONTEND_DIST) : null;
+if (frontendDist && fs.existsSync(path.join(frontendDist, 'index.html'))) {
+  app.use(
+    express.static(frontendDist, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    }),
+  );
+  // A missing hashed asset must be a 404, not the HTML page (a stale tab would otherwise parse HTML as JS)
+  app.get('/assets/*', (req, res) => res.status(404).type('text/plain').send('Not found'));
+  app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+}
+
 // Errors are always JSON and never include internal details
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
@@ -133,7 +157,8 @@ function createServer() {
   const certPath = process.env.SSL_CERT_PATH || '/opt/View/sslcertificates/studenttracking.crt';
   const keyPath = process.env.SSL_KEY_PATH || '/opt/View/sslcertificates/studenttracking.key';
   const caPath = process.env.SSL_CA_PATH || '/opt/View/sslcertificates/ca_bundle.crt';
-  if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
+  // FORCE_HTTP=true: plain HTTP behind the Cloudflare tunnel even if old certificate files exist
+  if (process.env.FORCE_HTTP !== 'true' && fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     const options = { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
     if (fs.existsSync(caPath)) options.ca = fs.readFileSync(caPath);
     console.log('SSL certificates loaded, serving HTTPS');

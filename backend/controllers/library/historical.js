@@ -370,20 +370,27 @@ async function queryCapacity(start, end, filters = {}) {
     params.gender = filters.gender;
   }
   const [row] = await select(
-    `WITH hours AS (
-       SELECT generate_series(CAST(:startDate AS timestamp),
-                              CAST(:endDate AS timestamp) + interval '23 hours',
-                              interval '1 hour') AS hour_start),
-     hourly AS (
-       SELECT h.hour_start, COUNT(DISTINCT s.employee_code) AS active_count
-         FROM hours h
-         JOIN library_sessions s
-           ON s.entry_time <= h.hour_start + interval '1 hour'
-          AND (s.exit_time IS NULL OR s.exit_time > h.hour_start)
-          AND CAST(s.entry_time AS date) BETWEEN CAST(:startDate AS date) AND CAST(:endDate AS date)
+    // Each session is expanded to the hours it overlaps (a visit is a few hours at most), then
+    // people are counted per hour. An unclosed visit counts until the library's closing time.
+    // (Joining every hour of the range to every session was quadratic: minutes for a year.)
+    `WITH span AS (
+       SELECT s.employee_code,
+              GREATEST(CAST(:startDate AS timestamp),
+                       date_trunc('hour', s.entry_time)
+                         - CASE WHEN s.entry_time = date_trunc('hour', s.entry_time)
+                                THEN interval '1 hour' ELSE interval '0' END) AS h0,
+              LEAST(CAST(:endDate AS timestamp) + interval '23 hours',
+                    date_trunc('hour', COALESCE(s.exit_time, library_closing_time(s.entry_time))
+                                       - interval '1 microsecond')) AS h1
+         FROM library_sessions s
          LEFT JOIN library_master m ON s.employee_code = m.employee_code
-        WHERE 1=1${extra}
-        GROUP BY h.hour_start)
+        WHERE s.entry_time >= CAST(:startDate AS date)
+          AND s.entry_time < CAST(:endDate AS date) + 1${extra}),
+     hourly AS (
+       SELECT g.hour_start, COUNT(DISTINCT sp.employee_code) AS active_count
+         FROM span sp
+        CROSS JOIN LATERAL generate_series(sp.h0, sp.h1, interval '1 hour') AS g(hour_start)
+        GROUP BY g.hour_start)
      SELECT MAX(active_count) AS peak_occupancy,
             ROUND(AVG(active_count), 2) AS avg_occupancy,
             ROUND(MAX(active_count)::numeric * 100 / ${LIBRARY_CAPACITY}, 2) AS peak_utilization_percent,

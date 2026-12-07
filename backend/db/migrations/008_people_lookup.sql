@@ -1,4 +1,4 @@
--- 007_people_lookup.sql — admin-only person lookup.
+-- 008_people_lookup.sql — admin-only person lookup.
 -- Every search and every profile view is recorded, so the library can see who looked up whom.
 
 CREATE TABLE IF NOT EXISTS people_lookup_audit (

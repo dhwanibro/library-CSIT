@@ -141,7 +141,7 @@ On the dashboard, the "From Koha" badge turns orange and says "last updated …"
 | Settings | `backend/services/koha/config.js` |
 | Koha client (reports and REST API) | `backend/services/koha/client.js` |
 | Sync | `backend/services/koha/sync.js` |
-| Tables | `backend/db/migrations/006_koha.sql` |
+| Tables | `backend/db/migrations/007_koha.sql` |
 | Routes | `backend/routes/kohaRoutes.js` |
 | Tests, using a fake Koha | `backend/tests/koha/koha.test.js`, `backend/tests/helpers/fakeKoha.js` |
 

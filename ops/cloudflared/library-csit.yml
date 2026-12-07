@@ -1,0 +1,13 @@
+# Cloudflare tunnel for FLAME Library Analytics.
+# Run with:  pm2 start ops/cloudflared/ecosystem.tunnel.config.js   (or: cloudflared tunnel --config <this file> run)
+# The credentials JSON stays in ~/.cloudflared (mode 400) and is never committed.
+tunnel: 5d6f785a-6895-4380-8a8f-f0a1aa522aa0
+credentials-file: /home/library/.cloudflared/5d6f785a-6895-4380-8a8f-f0a1aa522aa0.json
+
+ingress:
+  # The backend container serves the website and /api on one port
+  - hostname: flamelibraryanalytics.in
+    service: http://localhost:3001
+  - hostname: www.flamelibraryanalytics.in
+    service: http://localhost:3001
+  - service: http_status:404
