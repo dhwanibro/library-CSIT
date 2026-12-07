@@ -1,6 +1,6 @@
 # FLAME Library Analytics: changes, tech stack and backend integration guide
 
-**Last updated:** 7 December 2026 (Koha integration, section 4.6; PostgreSQL and real-data update, section 4.5)
+**Last updated:** 7 December 2026 (people lookup and Gemini, section 4.7; Koha integration, section 4.6; PostgreSQL and real-data update, section 4.5)
 **Codebase:** `library_codebase/` (frontend in `frontend/`, API in `backend/`)
 **Original files:** kept in `_backup_before_redesign/` for comparison and rollback
 
@@ -12,7 +12,8 @@
 |---|---|---|
 | Login | Showed `Unexpected token '<', "<!DOCTYPE "... is not valid JSON` | Clear messages for every failure, with "Try again" and who to contact. Real cause traced to the API being down (section 3) |
 | UI | One page (`/library-management`) with two tabs and a draggable chatbot | Sidebar layout with 6 pages: Overview, Live now, Footfall analytics, Monthly report, Assistant, Resources |
-| Chatbot | Python + Google Gemini (paid API key) through `/api/chat` | Free assistant that runs in the browser, built from the library's FAQ, the monthly report and live API data. No API key |
+| Chatbot | Python + Google Gemini (paid API key) through `/api/chat` | Free assistant that runs in the browser, built from the library's FAQ, the monthly report and live API data. Optional Gemini free-tier fallback through the API, with no personal data sent (section 4.7) |
+| People | No way to look someone up | Admin-only people lookup with visit history; every lookup is audited (section 4.7) |
 | Librarian's material | Not used | FAQ → assistant answers. Monthly report spreadsheet → Monthly report page. OPAC and live-circulation links → Resources page and Overview quick links |
 | Database | MySQL, schema files run by hand | PostgreSQL, created by `setup_postgres.sh` and versioned migrations (`npm run db:migrate`); sessions built in SQL |
 | Data on screen | Some charts fell back to mock or random numbers; the monthly report was a static JSON file; a temporary demo mode faked the API | Every number comes from the API. Demo mode, mock data and random fallbacks are removed. The monthly report is served by `GET /api/reports/monthly` |
@@ -207,6 +208,30 @@ Setup for the library and IT is in [KOHA_SETUP.md](KOHA_SETUP.md). Everything is
 | `src/pages/Overview.jsx` | ✏️ | "Circulation today": issued, returned, renewed, on loan now, with a "From Koha · updated …" badge (orange when out of date). Hidden until Koha is connected |
 | `src/services/assistant/engine.js` | ✏️ | New intent for circulation today; collection size uses live Koha figures when available; book search pulls the title or author out of the question and lists matches with copies on the shelf and catalogue links |
 | `src/components/assistant/RichText.jsx` | ✏️ | Renders `[label](https://…)` links |
+
+### 4.7 People lookup and Gemini fallback (December 2026)
+
+**People lookup (admins only).**
+
+| File | | Change |
+|---|---|---|
+| `backend/controllers/peopleController.js`, `routes/peopleRoutes.js` | 🆕 | `GET /api/people/search` (every word of the name, or ID, student number or email; filter by type or batch) and `GET /api/people/:code` (summary, last 12 months, recent visits). `validateToken` + `requireAdmin`. Returns only name, IDs, batch, type, gender, designation, status and email, never home, family, phone, date of birth or photo |
+| `backend/db/migrations/007_people_lookup.sql` | 🆕 | `people_lookup_audit` (who searched or opened whom, and when) and an index for a person's visits |
+| `src/pages/People.jsx`, `src/services/peopleService.js` | 🆕 | `/people` and `/people/:code`: search with type filter, results with "Inside" badges, profile with stat tiles, monthly chart and recent visits. In the sidebar under Admin, for admins only |
+
+"Inside now" means an open visit whose library day (closing at 02:00) hasn't ended. An open visit from an earlier day is shown as "No exit".
+
+**Gemini fallback for the assistant (optional, free tier).**
+
+| File | | Change |
+|---|---|---|
+| `backend/services/ai/gemini.js` | 🆕 | `generateContent` call with the key in the `x-goog-api-key` header. Model from `GEMINI_MODEL`, default `gemini-3.5-flash-lite`. No temperature settings, because newer models reject them |
+| `backend/controllers/assistantController.js`, `routes/assistantRoutes.js` | 🆕 | `GET /api/assistant/status`, `POST /api/assistant/ask`. Sends the question (emails and long numbers removed), up to 6 FAQ entries, the contact line and today's overall counts. **Never names or IDs.** Limits: 6 per user per minute, 150 per user per day, 12 per minute overall |
+| `backend/scripts/ai-check.js` | 🆕 | `npm run ai:check` |
+| `src/services/assistant/engine.js` | ✏️ | Live, Koha, report and FAQ answers are unchanged. Only questions with no confident FAQ match go to Gemini, labelled "Gemini AI … can make mistakes". If Gemini is off or failing, the old "not sure" answer with contact details is used |
+| `src/pages/Assistant.jsx` | ✏️ | Shows "Gemini AI · free tier" when the API has a key, with a note not to type personal details |
+
+**Why only aggregate data goes to Gemini:** on the free tier, Google may use prompts and answers to improve its products, and people may review them. A paid key (Cloud billing on the same project) changes that. The code is the same either way.
 
 ---
 

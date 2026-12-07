@@ -15,6 +15,10 @@ const TYPE_SQL = `CASE WHEN m.batch ~* '^(UG|PG|PHD|MSC)' OR m.batch = 'FUSIP' T
                        WHEN m.batch IN ('FACULTY', 'Visiting Faculty', 'Faculty') THEN 'faculty'
                        ELSE 'staff' END`;
 const TYPES = ['student', 'faculty', 'staff'];
+// Inside now = an open visit whose library day hasn't closed yet (02:00). An open visit from an
+// earlier day is a missing exit punch, even if the auto-close job hasn't marked it yet.
+const isOpen = (alias) => `(${alias}session_status = 'active' AND library_closing_time(${alias}entry_time) > LOCALTIMESTAMP)`;
+const shownStatus = `CASE WHEN session_status = 'active' AND NOT ${isOpen('')} THEN 'anomaly' ELSE session_status END`;
 const CODE_RE = /^[\w\-./]{1,100}$/;
 const BATCH_RE = /^[\w\s\-./()]{1,50}$/;
 const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -90,7 +94,7 @@ async function searchPeople(req, res) {
          LEFT JOIN LATERAL (
            SELECT MAX(ls.entry_time) AS last_visit,
                   COUNT(*) FILTER (WHERE ls.entry_time >= LOCALTIMESTAMP - interval '30 days') AS visits_30d,
-                  bool_or(ls.session_status = 'active') AS inside
+                  bool_or(${isOpen('ls.')}) AS inside
              FROM library_sessions ls
             WHERE ls.employee_code = m.employee_code) s ON true
         WHERE ${where.join(' AND ')}
@@ -136,7 +140,7 @@ async function getPerson(req, res) {
               COUNT(*) FILTER (WHERE entry_time >= LOCALTIMESTAMP - interval '30 days') AS visits_30d,
               COALESCE(SUM(duration_minutes) FILTER (WHERE session_status = 'completed'
                        AND entry_time >= LOCALTIMESTAMP - interval '30 days'), 0) AS minutes_30d,
-              MAX(entry_time) FILTER (WHERE session_status = 'active') AS current_entry
+              MAX(entry_time) FILTER (WHERE ${isOpen('')}) AS current_entry
          FROM library_sessions WHERE employee_code = :code`,
       { code },
     );
@@ -157,8 +161,9 @@ async function getPerson(req, res) {
     );
 
     const recent = await select(
-      `SELECT entry_time, exit_time, session_status AS status,
-              CASE WHEN session_status = 'active' THEN minutes_between(entry_time, LOCALTIMESTAMP)
+      `SELECT entry_time, exit_time, ${shownStatus} AS status,
+              CASE WHEN ${isOpen('')} THEN minutes_between(entry_time, LOCALTIMESTAMP)
+                   WHEN session_status = 'active' THEN NULL
                    ELSE duration_minutes END AS duration_minutes
          FROM library_sessions WHERE employee_code = :code
         ORDER BY entry_time DESC LIMIT :limit`,

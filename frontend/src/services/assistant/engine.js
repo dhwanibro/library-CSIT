@@ -9,11 +9,14 @@
 //     (/api/circulation, /api/collection, /api/catalogue). Until Koha is connected the assistant
 //     says so and points to the OPAC, never inventing figures.
 //  4. Everything else is matched against the library FAQ with BM25 keyword ranking.
-//  5. If nothing matches confidently, it says so and offers related questions + who to contact
+//  5. If the FAQ has no confident match and the API has a Gemini key, the question goes to Gemini
+//     through our API with the closest FAQ entries (never names or IDs; see assistantController).
+//  6. If nothing matches confidently and Gemini is off or failing, it says so and offers related questions + who to contact
 //     (A1 US-12: "says when it cannot answer rather than guessing").
 
 import libraryService from '../libraryService'
 import kohaService from '../kohaService'
+import assistantService from '../assistantService'
 import { getReport } from '../../hooks/useMonthlyReport'
 import { FAQ, LIBRARY_LINKS } from '../../data/libraryFaq'
 
@@ -307,6 +310,12 @@ const INTENTS = [
 ]
 
 // ---------------------------------------------------------------- main entry
+let aiAvailable = true
+/** For tests: forget that Gemini was found to be off. */
+export function resetAiAvailability() {
+  aiAvailable = true
+}
+
 export async function answer(question) {
   const raw = String(question || '').trim()
   if (!raw) return reply('Type a question and I’ll do my best to help.')
@@ -338,6 +347,24 @@ export async function answer(question) {
       .filter((r) => r.score >= best.score * 0.45)
       .map((r) => r.faq.question)
     return { text: best.faq.answer, source: `Library FAQ · ${best.faq.category}`, suggestions: related, kind: 'answer', matched: best.faq.question }
+  }
+
+  // Gemini, when the API has a key. Once the API says it's not configured, stop asking this session.
+  if (aiAvailable) {
+    try {
+      const ai = await assistantService.ask(raw, {
+        faq: results.slice(0, 4).map((r) => ({ question: r.faq.question, answer: r.faq.answer })),
+        contact: `${LIBRARY_LINKS.email} · ${LIBRARY_LINKS.phone}`,
+      })
+      return {
+        kind: 'ai',
+        text: ai.answer,
+        source: 'Gemini AI, using the library FAQ · can make mistakes, so check important details with the library',
+        suggestions: results.slice(0, 2).map((r) => r.faq.question),
+      }
+    } catch (err) {
+      if (err.code === 'AI_NOT_CONFIGURED') aiAvailable = false
+    }
   }
 
   return {

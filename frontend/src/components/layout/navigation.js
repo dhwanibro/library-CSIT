@@ -6,6 +6,7 @@ import {
   ChatBubbleLeftRightIcon,
   BookOpenIcon,
   UserPlusIcon,
+  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline'
 
 export const ALL_ROLES = ['admin', 'user', 'Council', 'AdminLite']
@@ -29,14 +30,17 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Admin',
-    items: [{ name: 'Create account', href: '/create-account', icon: UserPlusIcon, roles: ['admin'], description: 'Add a dashboard user' }],
+    items: [
+      { name: 'People lookup', href: '/people', icon: MagnifyingGlassIcon, roles: ['admin'], description: 'Find a student, faculty or staff member' },
+      { name: 'Create account', href: '/create-account', icon: UserPlusIcon, roles: ['admin'], description: 'Add a dashboard user' },
+    ],
   },
 ]
 
 export function findNavItem(pathname) {
   for (const section of NAV_SECTIONS) {
     for (const item of section.items) {
-      if (item.href === pathname) return item
+      if (item.href === pathname || (item.href !== '/' && pathname.startsWith(`${item.href}/`))) return item
     }
   }
   return null

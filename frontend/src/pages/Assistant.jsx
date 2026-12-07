@@ -1,7 +1,9 @@
-import { Box, Grid, Heading, Stack, Text, Badge, HStack, Icon } from '@chakra-ui/react'
+import { useEffect, useState } from 'react'
+import { Box, Grid, Heading, Stack, Text, Badge, HStack, Icon, Tooltip } from '@chakra-ui/react'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import ChatPanel from '../components/assistant/ChatPanel'
 import { FAQ } from '../data/libraryFaq'
+import assistantService from '../services/assistantService'
 
 const CAPABILITIES = [
   'Live footfall: people inside now, entries today, peak hour, batches inside',
@@ -12,6 +14,11 @@ const CAPABILITIES = [
 
 function Assistant() {
   const categories = [...new Set(FAQ.map((f) => f.category))]
+  const [ai, setAi] = useState(false)
+  useEffect(() => {
+    assistantService.status().then((s) => setAi(Boolean(s.ai))).catch(() => setAi(false))
+  }, [])
+  const capabilities = ai ? [...CAPABILITIES, 'Anything else about the library: Gemini AI answers from the FAQ (can make mistakes)'] : CAPABILITIES
   return (
     <Grid templateColumns={{ base: '1fr', xl: '1fr 320px' }} gap={6} h={{ xl: 'calc(100vh - 64px - 56px)' }}>
       <Box bg="white" borderRadius="card" boxShadow="card" border="1px solid" borderColor="blackAlpha.100" overflow="hidden" h={{ base: '72vh', xl: 'full' }}>
@@ -22,10 +29,16 @@ function Assistant() {
         <Box bg="white" borderRadius="card" boxShadow="card" border="1px solid" borderColor="blackAlpha.100" p={5}>
           <HStack mb={3} justify="space-between">
             <Heading size="sm">What it can answer</Heading>
-            <Badge colorScheme="green">Free · no API key</Badge>
+            {ai ? (
+              <Tooltip label="Questions the FAQ can't answer go to Gemini's free tier. Don't type names, IDs or personal details: Google may use free-tier questions to improve its products.">
+                <Badge colorScheme="purple">Gemini AI · free tier</Badge>
+              </Tooltip>
+            ) : (
+              <Badge colorScheme="green">Free · no API key</Badge>
+            )}
           </HStack>
           <Stack spacing={2.5}>
-            {CAPABILITIES.map((c) => (
+            {capabilities.map((c) => (
               <HStack key={c} align="start" spacing={2.5}>
                 <Icon as={CheckCircleIcon} boxSize="18px" color="brand.500" mt={0.5} />
                 <Text fontSize="sm" color="ink.600">
@@ -47,7 +60,8 @@ function Assistant() {
             ))}
           </HStack>
           <Text mt={4} fontSize="xs" color="ink.500">
-            Answers come from the FAQ document the library shared, so nothing is made up. To change an answer, edit <code>src/data/libraryFaq.js</code>.
+            Answers come from the FAQ document the library shared{ai ? ', and Gemini fills gaps using it' : ', so nothing is made up'}. To change an answer, edit <code>src/data/libraryFaq.js</code>.
+            {ai && ' Please don’t type names, IDs or personal details into the assistant.'}
           </Text>
         </Box>
       </Stack>

@@ -33,15 +33,32 @@ vi.mock('../kohaService', () => ({
   },
 }))
 
+// Gemini via our API, switchable per test (default: not configured)
+let ai = {}
+vi.mock('../assistantService', () => ({
+  default: {
+    ask: async (question, context) => {
+      ai.calls = (ai.calls || 0) + 1
+      ai.last = { question, context }
+      if (ai.answer) return { answer: ai.answer, model: 'gemini-test' }
+      const e = new Error('off')
+      e.code = ai.code || 'AI_NOT_CONFIGURED'
+      throw e
+    },
+  },
+}))
+
 // plain function (not vi.fn) so a deliberately rejected promise isn't reported by the mock tracker
 let reportImpl = async () => report
 vi.mock('../../hooks/useMonthlyReport', () => ({ getReport: () => reportImpl() }))
 
-const { answer, extractBookQuery } = await import('./engine')
+const { answer, extractBookQuery, resetAiAvailability } = await import('./engine')
 
 beforeEach(() => {
   reportImpl = async () => report
   koha = {}
+  ai = {}
+  resetAiAvailability()
 })
 
 test('live occupancy comes from the API', async () => {
@@ -117,4 +134,33 @@ test('book search: live availability, not connected, nothing found, catalogue do
 
   koha.searchError = true
   expect((await answer('do you have principles of corporate finance?')).text).toMatch(/isn’t answering right now/)
+})
+
+test('Gemini answers only what the FAQ and intents cannot, with the closest FAQ entries', async () => {
+  ai.answer = 'Yes, quiet group discussion is allowed in the **discussion rooms**.'
+  const r = await answer('is there a quiet zone for zoom calls near the archives?')
+  expect(r.kind).toBe('ai')
+  expect(r.text).toBe(ai.answer)
+  expect(r.source).toMatch(/Gemini AI/)
+  expect(Array.isArray(ai.last.context.faq)).toBe(true)
+  expect(ai.last.question).toBe('is there a quiet zone for zoom calls near the archives?')
+  expect(ai.last.context.contact).toMatch(/@/)
+  // FAQ and live questions never reach Gemini
+  ai.calls = 0
+  await answer('what are the library timings?')
+  await answer('How many people are in the library right now?')
+  expect(ai.calls).toBe(0)
+})
+
+test('Gemini off or failing → the usual "not sure" answer; off is remembered', async () => {
+  const first = await answer('who won the cricket match')
+  expect(first.kind).toBe('fallback')
+  expect(ai.calls).toBe(1)
+  await answer('who won the football match')
+  expect(ai.calls).toBe(1) // not asked again once the API said it isn't configured
+  resetAiAvailability()
+  ai.code = 'AI_BUSY'
+  expect((await answer('who won the hockey match')).kind).toBe('fallback')
+  expect((await answer('who won the chess match')).kind).toBe('fallback')
+  expect(ai.calls).toBe(3) // busy is temporary, so it keeps trying
 })

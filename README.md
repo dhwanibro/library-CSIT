@@ -7,7 +7,8 @@ Live and historical footfall analytics for the FLAME University library, built f
 - **Monthly report**: the librarian's monthly figures, stored in the database and served at `/api/reports/monthly`.
 - **Reports**: Excel (full and summary) and a visual PDF, with an on-screen preview first.
 - **Circulation and catalogue (Koha)**: books issued, returned and renewed today, collection size, and book search with copies on the shelf. Shown once Koha is connected; see [KOHA_SETUP.md](KOHA_SETUP.md).
-- **Library assistant**: a free assistant that runs in the browser and answers from the FAQ, the monthly report, the live API and the catalogue. No API key is needed.
+- **People lookup (admins only)**: find a student, faculty or staff member by name, ID or email and see their visits: inside now, totals, the last 12 months and recent visits. Every search and view is recorded.
+- **Library assistant**: runs in the browser and answers from the FAQ, the monthly report, the live API and the catalogue. With an optional free Gemini API key, questions the FAQ can't answer go to Gemini (server-side, never with names or IDs).
 
 Every number on screen comes from the API. There is no demo mode, and no mock or random data.
 
@@ -121,6 +122,8 @@ cd frontend && npm ci && npm run build      # copy dist/ to the web server's doc
 ./start-services.sh                         # starts library-backend with PM2
 ```
 
+Gemini (AI fallback for the assistant) is optional: get a free key at https://aistudio.google.com/apikey, set `GEMINI_API_KEY` in `backend/.env`, run `npm run ai:check` in `backend/`, then restart the API. On the free tier Google may use what is sent to improve its products, so the API only sends the question (emails and long numbers removed), FAQ entries and today's overall counts.
+
 Koha (circulation, collection, book search) is optional: fill the `KOHA_*` values, run `npm run koha:check` in `backend/`, then restart the API. Full steps in [KOHA_SETUP.md](KOHA_SETUP.md).
 
 Start the sync job only after the `ESSL_*` values are in `backend/.env`:
@@ -154,6 +157,8 @@ All `/api/library/*` and `/api/reports/*` routes need a valid access token. Quer
 | Historical | `footfall-data`, `footfall-filtered`, `footfall-summary`, `hourly-pattern`, `top-users`, `batch-comparison`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization` |
 | Reports | `GET /api/library/report-preview`, `generate-excel-full`, `generate-excel-summary`, `generate-pdf-visual`, `POST generate-dashboard-pdf`, `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM` |
 | Access log | `GET` and `POST /api/library/database-access` |
+| People (admins) | `GET /api/people/search?q=&type=&batch=&limit=`, `GET /api/people/:code` |
+| Assistant | `GET /api/assistant/status`, `POST /api/assistant/ask` (Gemini; 503 `AI_NOT_CONFIGURED` without a key) |
 | Koha | `GET /api/circulation/summary?date=`, `GET /api/collection/summary`, `GET /api/catalogue/search?q=` (each answers `status: not_configured` until Koha is set up) |
 
 CORS allows `FRONTEND_URL`, the origins in `CORS_ORIGINS` and, outside production, localhost. Any other origin gets a 403.
@@ -176,7 +181,8 @@ backend/
   config/database.js     The single Sequelize (PostgreSQL) connection and type parsers
   controllers/library/   live.js, historical.js, reports.js, databaseAccess.js
   controllers/reportController.js   /api/reports/monthly
-  db/migrations/         001–006 SQL migrations; db/migrate.js applies them
+  db/migrations/         001–007 SQL migrations; db/migrate.js applies them
+  controllers/peopleController.js, assistantController.js; services/ai/gemini.js
   services/koha/         Koha client, settings and the 5-minute sync
   controllers/kohaController.js, routes/kohaRoutes.js   /api/circulation, /api/collection, /api/catalogue
   middleware/            auth, validateQuery
@@ -184,7 +190,7 @@ backend/
   sync/                  eSSL → PostgreSQL jobs (Python)
   tests/                 Jest suites
 frontend/
-  src/pages/             Overview, MonthlyReport, Assistant, Resources, library/ (live and footfall dashboards)
+  src/pages/             Overview, MonthlyReport, Assistant, Resources, People, library/ (live and footfall dashboards)
   src/services/          API clients and the library assistant
   src/hooks/             useMonthlyReport, useReportPreview
 ecosystem.config.js      PM2 apps: library-backend, library-sync
@@ -194,6 +200,8 @@ ecosystem.config.js      PM2 apps: library-backend, library-sync
 
 - Never commit `backend/.env`. Generate `JWT_SECRET` and `TOKEN_ENCRYPTION_KEY` with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 - Keep `AUTH_DEV_LOG_CODES=false` outside development.
+- People lookup is admin-only and audited in `people_lookup_audit`. Review it now and then (`SELECT * FROM people_lookup_audit ORDER BY at DESC LIMIT 50;`).
+- The Gemini key stays in `backend/.env`; the browser never sees it.
 - Production uses HTTPS (helmet is on) and a database role that owns only `library_db`.
 - Back up `library_db` regularly (`pg_dump -Fc library_db > library_db.dump`).
 

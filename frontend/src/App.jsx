@@ -15,6 +15,7 @@ const MonthlyReport = lazy(() => import('./pages/MonthlyReport'))
 const Assistant = lazy(() => import('./pages/Assistant'))
 const Resources = lazy(() => import('./pages/Resources'))
 const CreateAccount = lazy(() => import('./pages/CreateAccount'))
+const People = lazy(() => import('./pages/People'))
 
 const LoadingFallback = () => (
   <Center h="60vh">
@@ -51,6 +52,8 @@ function App() {
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/resources" element={<Resources />} />
                 <Route path="/create-account" element={<CreateAccount />} />
+                <Route path="/people" element={<People />} />
+                <Route path="/people/:code" element={<People />} />
                 {/* old URL kept so bookmarks still work */}
                 <Route path="/library-management" element={<Navigate to="/live" replace />} />
               </Route>

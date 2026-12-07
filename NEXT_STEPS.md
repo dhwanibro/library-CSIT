@@ -2,7 +2,7 @@
 
 **Status as of:** 7 December 2026
 **Live site:** https://flamelibraryanalytics.in (still running the old version)
-**Code:** `library_codebase`, branch `feat/postgres-real-data`, plus the Koha work on `feat/koha` (neither merged nor deployed yet)
+**Code:** `library_codebase`, latest branch `feat/people-search-gemini`, which includes `feat/koha` and `feat/postgres-real-data` (not yet merged or deployed)
 
 ---
 
@@ -65,6 +65,22 @@ Two things block going live:
 - **Only counts are copied** from Koha, never patron data. Until it's connected, the section stays hidden and the assistant says the catalogue isn't connected yet.
 - Setup for the library and IT is in **KOHA_SETUP.md**, including a `koha:check` command that tests each setting.
 
+### People lookup (admins only)
+- Search students, faculty and staff by name, ID or email. Open a person to see:
+  - whether they're in the library now
+  - total visits and hours
+  - their last 12 months
+  - recent visits
+- **Privacy:**
+  - only admin accounts can use it
+  - **every search and view is recorded** (who looked up whom, and when)
+  - home, family, phone and date-of-birth details are never shown
+
+### Gemini AI for the assistant (optional, free)
+- The assistant still answers live numbers, catalogue and FAQ questions itself. With a free Gemini API key, the questions it can't answer go to Gemini, marked "can make mistakes".
+- **What Gemini receives:** only the question, the closest FAQ entries and today's overall counts, never names or IDs. On the free tier Google may use what it receives to improve its products.
+- Without a key, nothing changes.
+
 ### Security hardening
 - **CORS:** only the library's own site can call the API (before, any website could).
 - **Removed** the old chatbot proxy and a login bypass it relied on.
@@ -73,7 +89,7 @@ Two things block going live:
 - **Source maps** are no longer shipped to browsers.
 
 ### Testing
-- **113 automated tests pass:** 98 backend (25 of them for Koha, against a stand-in Koha), 11 frontend and 4 sync tests.
+- **138 automated tests pass:** 121 backend (including Koha, people lookup and Gemini, against stand-ins), 13 frontend and 4 sync tests.
 - **A full local run confirmed:**
   - every API endpoint works with a real login
   - no page shows errors
@@ -94,6 +110,8 @@ Two things block going live:
 | eSSL gate data connection | ⏳ Waiting for credentials |
 | Past footfall data in the new database | ⏳ Not started |
 | Koha connection (circulation, book search) | ✅ Built · ⏳ waiting for two Koha reports and a login from the library |
+| People lookup (admins) | ✅ Done |
+| Gemini fallback for the assistant | ✅ Built · ⏳ add a free key (step 4c) |
 | Live on flamelibraryanalytics.in | ⏳ After the steps below |
 | Old Vercel demo link | ⚠️ Still online; take it down |
 
@@ -103,7 +121,7 @@ Two things block going live:
 
 ### Step 1 · Review and merge the code
 **Who:** project team
-- Review branch `feat/postgres-real-data` and then `feat/koha` (which builds on it), merge them into `main` and push to GitHub.
+- Review the branches `feat/postgres-real-data`, `feat/koha` and `feat/people-search-gemini` (each builds on the one before), merge the last one into `main` and push to GitHub.
 - **Done when:** `main` on GitHub has the PostgreSQL version.
 
 ### Step 2 · Prepare the library server
@@ -153,6 +171,14 @@ Two things block going live:
 
 **Done when:** `koha:check` shows three ✅, and "Circulation today" appears on Overview.
 
+### Step 4c · Switch on Gemini (optional)
+**Who:** project team
+1. Get a free key at https://aistudio.google.com/apikey. Use a Google account the project controls, not a personal one.
+2. Put it in `backend/.env` as `GEMINI_API_KEY`, run `npm run ai:check` in `backend/`, then restart the API.
+3. **Decide with the library** whether the free tier's data terms are acceptable. A paid key removes them.
+
+**Done when:** the Assistant page shows "Gemini AI · free tier".
+
 ### Step 5 · Bring in past footfall data
 **Who:** project team
 - **Option A (preferred, if eSSL keeps history):**
@@ -198,6 +224,7 @@ Two things block going live:
 | Whether eSSL keeps past punches, and from what date | eSSL vendor | Step 5 |
 | A day of eSSL figures to compare against | Library | Step 7 |
 | Meaning of the "more than 3 hours" figure | Library | Step 7 |
+| OK to use Gemini's free tier (its data terms), or a paid key | Library / university | Step 4c |
 | Two saved Koha reports, a `dashboard` Koha login, an API client; Koha's version and staff address | Library / Koha vendor | Step 4b |
 
 ---

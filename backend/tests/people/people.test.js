@@ -1,10 +1,12 @@
 // Admin-only person lookup: /api/people/search and /api/people/:code
 const { get, anon } = require('../helpers/api');
 const sequelize = require('../../config/database');
-const { truncateLibraryData, insertPerson, insertEntry, insertExit, istToday, istDaysAgo, call } = require('../helpers/db');
+const { truncateLibraryData, insertPerson, insertEntry, insertExit, istDaysAgo, call } = require('../helpers/db');
 
 const USER = { userId: 2, email: 'staff@flame.edu.in', role: 'user' };
 const ADMIN = { userId: 1, email: 'admin@flame.edu.in', role: 'admin' };
+// IST "YYYY-MM-DD HH:MM" `minutesAgo` minutes ago
+const istMinutesAgo = (minutesAgo) => new Date(Date.now() + (330 - minutesAgo) * 60000).toISOString().slice(0, 16).replace('T', ' ');
 const audit = () => sequelize.query('SELECT user_id, user_email, action, target FROM people_lookup_audit ORDER BY id', { type: 'SELECT' });
 
 beforeAll(async () => {
@@ -20,7 +22,9 @@ beforeAll(async () => {
   await insertExit('FU2024001', istDaysAgo(3, 12, 0));
   await insertEntry('FU2024001', istDaysAgo(1, 14, 0));
   await insertExit('FU2024001', istDaysAgo(1, 15, 0));
-  await insertEntry('FU2024001', istToday(0, 5));
+  await insertEntry('FU2024001', istMinutesAgo(1));
+  // Rohan: an open visit from 3 days ago with no exit punch (not inside now)
+  await insertEntry('STF0003', istDaysAgo(3, 15, 0));
   // Meera: one visit 40 days ago
   await insertEntry('FAC0007', istDaysAgo(40, 11, 0));
   await insertExit('FAC0007', istDaysAgo(40, 11, 30));
@@ -50,7 +54,7 @@ describe('search', () => {
       employee_code: 'FU2024001', name: 'Aanya Sharma', student_no: 'FU2024001', batch: 'UGLE2024', gender: 'Female',
       status: 'Active', type: 'student', last_visit: expect.any(String), visits_30d: 3, inside_now: true,
     });
-    expect(rohan).toMatchObject({ type: 'staff', last_visit: null, visits_30d: 0, inside_now: false });
+    expect(rohan).toMatchObject({ type: 'staff', last_visit: expect.any(String), visits_30d: 1, inside_now: false });
     const both = await get('/api/people/search?q=rohan%20sharma', ADMIN).expect(200);
     expect(both.body.results.map((r) => r.employee_code)).toEqual(['STF0003']);
   });
@@ -115,6 +119,12 @@ describe('profile', () => {
   test('older visits count in totals but not in the last 30 days', async () => {
     const res = await get('/api/people/FAC0007', ADMIN).expect(200);
     expect(res.body.summary).toMatchObject({ total_visits: 1, total_hours: 0.5, visits_30d: 0, hours_30d: 0 });
+  });
+
+  test('an open visit from an earlier day is shown as a missing exit, not as inside', async () => {
+    const res = await get('/api/people/STF0003', ADMIN).expect(200);
+    expect(res.body.summary).toMatchObject({ inside_now: false, current_entry_time: null });
+    expect(res.body.recent[0]).toMatchObject({ status: 'anomaly', duration_minutes: null });
   });
 
   test('unknown or malformed IDs', async () => {
