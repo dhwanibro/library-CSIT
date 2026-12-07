@@ -2,7 +2,7 @@
 //
 //   GET /api/circulation/summary?date=YYYY-MM-DD → { date, issued, returned, renewals, as_of, status }
 //   GET /api/collection/summary                  → { titles, items, on_loan, as_of, status }
-//   GET /api/catalogue/search?q=…                → { query, results:[…], status }
+//   GET /api/catalogue/search?q=…                → { query, results:[…], status }  (502 if Koha is down)
 //
 // status: ok | stale (Koha hasn't answered recently) | no_data (connected, nothing synced for that
 // day yet) | not_configured (Koha settings missing). Numbers are null unless there is real data.
@@ -77,7 +77,8 @@ async function searchCatalogue(req, res) {
   }
   const cfg = kohaConfig();
   if (!cfg.searchConfigured) {
-    return res.status(503).json({ code: 'KOHA_NOT_CONFIGURED', message: 'The library catalogue is not connected yet.' });
+    // Same pattern as the other Koha routes: a normal answer that says it isn't connected
+    return res.json({ query: term, results: [], status: 'not_configured' });
   }
   try {
     const results = await getKohaClient(cfg).searchCatalogue(term);

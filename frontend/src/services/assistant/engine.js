@@ -5,15 +5,47 @@
 //     /api/library endpoints with the signed-in user's token (read-only).
 //  2. Collection / monthly-usage questions are answered from the library's monthly report
 //     (GET /api/reports/monthly, fetched once per session).
-//  3. Everything else is matched against the library FAQ with BM25 keyword ranking.
-//  4. If nothing matches confidently, it says so and offers related questions + who to contact
+//  3. Circulation today, collection size and book availability come from Koha through our API
+//     (/api/circulation, /api/collection, /api/catalogue). Until Koha is connected the assistant
+//     says so and points to the OPAC, never inventing figures.
+//  4. Everything else is matched against the library FAQ with BM25 keyword ranking.
+//  5. If nothing matches confidently, it says so and offers related questions + who to contact
 //     (A1 US-12: "says when it cannot answer rather than guessing").
 
 import libraryService from '../libraryService'
+import kohaService from '../kohaService'
 import { getReport } from '../../hooks/useMonthlyReport'
 import { FAQ, LIBRARY_LINKS } from '../../data/libraryFaq'
 
 const LIVE_SOURCE = 'Live gate data'
+const KOHA_SOURCE = 'Koha library system'
+
+const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : null)
+const kohaSource = (d) => `${KOHA_SOURCE}${d?.as_of ? ` · updated ${timeOf(d.as_of)}` : ''}${d?.status === 'stale' ? ' · may be out of date' : ''}`
+
+// "do you have Principles of corporate finance?" → "Principles of corporate finance"
+export function extractBookQuery(text) {
+  let q = String(text || '').toLowerCase().replace(/[?!.]+$/g, '').trim()
+  q = q
+    .replace(/^(please |can you |could you |i want to |i'?m |i am )+/, '')
+    .replace(/^(do you have|does the library have|is there a copy of|is there|search (the catalogue )?for|looking for|find (me )?(the )?(book )?|availability of|check (if|whether) )/, '')
+    .replace(/^\s*(the book|a book|a copy of|any books? (on|about|by)|books? (on|about|by)|copies of)\s+/, '')
+    .replace(/\s+(available|in stock|issued|on the shelf|in the library)$/, '')
+    .replace(/^(is|are)\s+/, '')
+    .replace(/\s+(available|in stock|issued|on the shelf|in the library)$/, '')
+    .replace(/^["'“‘]|["'”’]$/g, '')
+    .trim()
+  return q.length >= 2 ? q : ''
+}
+
+function availabilityLine(r) {
+  const head = `**${r.title}**${r.author ? ` — ${r.author}` : ''}${r.year ? ` (${r.year})` : ''}`
+  let copies = ''
+  if (r.items_total === 0) copies = 'no copies listed'
+  else if (r.items_total != null) copies = r.items_available ? `${r.items_available} of ${r.items_total} ${r.items_total === 1 ? 'copy' : 'copies'} on the shelf` : r.items_total === 1 ? 'the only copy is issued or unavailable' : `all ${r.items_total} copies are issued or unavailable`
+  const link = r.opac_url ? ` · [open in catalogue](${r.opac_url})` : ''
+  return `- ${head}${copies ? `: ${copies}` : ''}${link}`
+}
 
 // ---------------------------------------------------------------- text helpers
 const STOP = new Set(
@@ -139,7 +171,7 @@ const INTENTS = [
     test: (t) => /^(help|what can you do|what do you know|options|menu)\b/.test(t),
     run: () =>
       reply(
-        'Here’s what I can help with:\n- **Live numbers** — people inside now, today’s entries, peak hour, batches inside\n- **Monthly report** — users per day, unique visitors, items issued, collection size, books by subject\n- **Library FAQs** — timings, borrowing limits, registration, e-resources, facilities and rules',
+        'Here’s what I can help with:\n- **Live numbers** — people inside now, today’s entries, peak hour, batches inside\n- **Monthly report** — users per day, unique visitors, items issued, collection size, books by subject\n- **Catalogue** — books issued and returned today, and whether a title is on the shelf (once Koha is connected)\n- **Library FAQs** — timings, borrowing limits, registration, e-resources, facilities and rules',
         { kind: 'help' },
       ),
   },
@@ -177,6 +209,26 @@ const INTENTS = [
     },
   },
   {
+    id: 'circulation-today',
+    test: (t) =>
+      /(issued|issues|checked out|borrowed|returned|returns|renewed|renewals?|circulation|check-?outs?|loans)/.test(t) &&
+      /(today|so far|right now|this morning|this afternoon)/.test(t) &&
+      !/(can (i|a|we|students?|faculty|staff)|how (many|long) can|limit|allowed)/.test(t),
+    run: async () => {
+      const d = await kohaService.getCirculationSummary()
+      if (d.status === 'not_configured') {
+        return reply('Today’s circulation isn’t connected yet (the Koha link is still being set up). The **Monthly report** has average issues and returns per day.', {
+          source: KOHA_SOURCE,
+        })
+      }
+      if (d.status === 'no_data') return reply('Koha hasn’t sent today’s circulation figures yet. Please check again in a few minutes.', { source: KOHA_SOURCE })
+      return reply(
+        `Circulation today so far:\n- Issued: **${fmt(d.issued)}**\n- Returned: **${fmt(d.returned)}**\n- Renewed: **${fmt(d.renewals)}**`,
+        { source: kohaSource(d) },
+      )
+    },
+  },
+  {
     id: 'collection-subject',
     needsReport: true,
     test: (t, report) =>
@@ -195,9 +247,16 @@ const INTENTS = [
       !/(borrow|can (i|a|we|students?|faculty|staff)|loan|issue|lend|take home|reserve)/.test(t) &&
       (/(how many|total|number of|size of|count).*(books|volumes|titles|collection|journals|magazines|newspapers|dvds?|project reports)/.test(t) || /(collection size|total books)/.test(t)),
     needsReport: true,
-    run: (t, report) => {
+    run: async (t, report) => {
       const lastIndex = lastOf(report)
       const v = (k) => fmt(seriesByKey(report, 'collection', k)[lastIndex])
+      const live = await kohaService.getCollectionSummary().catch(() => null)
+      if (live && (live.status === 'ok' || live.status === 'stale') && live.titles != null) {
+        return reply(
+          `Right now the catalogue holds **${fmt(live.titles)} titles** and **${fmt(live.items)} items**, with **${fmt(live.on_loan)}** on loan.\n\nFrom the ${monthLabel(report.months[lastIndex])} report: ${v('journals')} journals, ${v('magazines')} magazines, ${v('newspapers')} newspapers, ${v('cd_dvdrom_s')} CD/DVD-ROMs and ${v('project_reports')} project reports.`,
+          { source: `${kohaSource(live)} + Monthly library report` },
+        )
+      }
       return reply(
         `As of **${monthLabel(report.months[lastIndex])}** the collection has:\n- **${v('titles')} titles** (${v('volumes')} volumes / copies)\n- ${v('journals')} journals, ${v('magazines')} magazines, ${v('newspapers')} newspapers\n- ${v('cd_dvdrom_s')} CD/DVD-ROMs and ${v('project_reports')} project reports`,
         { source: 'Monthly library report' },
@@ -225,11 +284,25 @@ const INTENTS = [
       !/how (do|can|to)|where/.test(t) &&
       !/\b(computers?|wifi|wi-fi|internet|dvds?|newspapers?|magazines?|databases?|e-?resources?|journals?|visitors?|parents?|bags?|printers?|photocopy|xerox|lab|rooms?|seats?)\b/.test(t) &&
       (/(do you have|does the library have|is there a copy|search for|looking for|find (the )?book|availability of)/.test(t) || /^(is|are) .+ (available|in stock|issued|on the shelf)$/.test(t)),
-    run: () =>
-      reply(
-        `I can’t look up individual titles yet (catalogue access is still being set up). Search the library catalogue at ${LIBRARY_LINKS.opac} — it shows whether copies are on the shelf or issued.`,
-        { source: 'Library catalogue (Koha OPAC)' },
-      ),
+    run: async (t) => {
+      const opac = `Search the library catalogue at ${LIBRARY_LINKS.opac} — it shows whether copies are on the shelf or issued.`
+      const q = extractBookQuery(t)
+      if (!q) return reply(`Which title or author should I look for? ${opac}`, { source: 'Library catalogue (Koha OPAC)' })
+      let data
+      try {
+        data = await kohaService.searchCatalogue(q)
+      } catch {
+        return reply(`The catalogue isn’t answering right now. ${opac}`, { source: 'Library catalogue (Koha OPAC)', kind: 'error' })
+      }
+      if (data.status === 'not_configured') {
+        return reply(`I can’t look up individual titles yet (catalogue access is still being set up). ${opac}`, { source: 'Library catalogue (Koha OPAC)' })
+      }
+      if (!data.results.length) return reply(`I couldn’t find **${q}** by title or author. Try a shorter title, or ${opac.charAt(0).toLowerCase()}${opac.slice(1)}`, { source: KOHA_SOURCE })
+      const shown = data.results.slice(0, 5)
+      return reply(`Here’s what the catalogue has for **${q}**:\n${shown.map(availabilityLine).join('\n')}${data.results.length > shown.length ? '\n\nMore results are in the catalogue.' : ''}`, {
+        source: `${KOHA_SOURCE} · live`,
+      })
+    },
   },
 ]
 

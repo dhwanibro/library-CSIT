@@ -143,7 +143,7 @@ function ChatPanel({ autoFocus = false }) {
         </form>
         <HStack justify="space-between" mt={2} px={1}>
           <Text fontSize="11px" color="ink.400">
-            Answers come from the library FAQ, the monthly report and live gate data.
+            Answers come from the library FAQ, the monthly report, live gate data and the library catalogue.
           </Text>
           <Button size="xs" variant="link" colorScheme="gray" onClick={reset}>
             Clear

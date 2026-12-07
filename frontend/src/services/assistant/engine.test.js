@@ -18,14 +18,30 @@ const report = {
   subjects: [{ classNo: '300', label: 'Social Sciences', values: [16660, 16700] }],
   usage: [{ key: 'users_per_day', label: 'Users per day', values: [456.43, 765.7] }],
 }
+// Koha answers, switchable per test (default: not connected)
+const NOT_CONFIGURED = { status: 'not_configured' }
+let koha = {}
+vi.mock('../kohaService', () => ({
+  default: {
+    getCirculationSummary: async () => koha.circulation ?? { ...NOT_CONFIGURED, issued: null },
+    getCollectionSummary: async () => koha.collection ?? { ...NOT_CONFIGURED, titles: null },
+    searchCatalogue: async (q) => {
+      if (koha.searchError) throw new Error('down')
+      koha.lastQuery = q
+      return koha.search ?? { query: q, results: [], status: 'not_configured' }
+    },
+  },
+}))
+
 // plain function (not vi.fn) so a deliberately rejected promise isn't reported by the mock tracker
 let reportImpl = async () => report
 vi.mock('../../hooks/useMonthlyReport', () => ({ getReport: () => reportImpl() }))
 
-const { answer } = await import('./engine')
+const { answer, extractBookQuery } = await import('./engine')
 
 beforeEach(() => {
   reportImpl = async () => report
+  koha = {}
 })
 
 test('live occupancy comes from the API', async () => {
@@ -52,4 +68,53 @@ test('FAQ answers still work when the report cannot be loaded', async () => {
 
 test('unknown questions fall back without guessing', async () => {
   expect((await answer('who won the cricket match')).kind).toBe('fallback')
+})
+
+test('circulation today: says when Koha is not connected, real figures when it is', async () => {
+  expect((await answer('how many books were issued today?')).text).toMatch(/isn’t connected yet/)
+  koha.circulation = { date: '2026-12-07', issued: 42, returned: 37, renewals: 5, as_of: '2026-12-07T06:30:00.000Z', status: 'ok' }
+  const r = await answer('How many books were issued today?')
+  expect(r.text).toMatch(/Issued: \*\*42\*\*/)
+  expect(r.text).toMatch(/Renewed: \*\*5\*\*/)
+  expect(r.source).toMatch(/Koha library system · updated/)
+  koha.circulation = { ...koha.circulation, status: 'stale' }
+  expect((await answer('returns today so far')).source).toMatch(/may be out of date/)
+  // borrowing-limit questions are FAQ, not circulation
+  expect((await answer('how many books can a student borrow today?')).source || '').not.toMatch(/Koha/)
+})
+
+test('collection size prefers live Koha figures when available', async () => {
+  koha.collection = { titles: 41250, items: 58310, on_loan: 912, as_of: '2026-12-07T06:30:00.000Z', status: 'ok' }
+  const r = await answer('How many books does the library have?')
+  expect(r.text).toMatch(/41,250 titles/)
+  expect(r.text).toMatch(/912/)
+})
+
+test('extracts the title or author from book questions', () => {
+  expect(extractBookQuery('do you have principles of corporate finance?')).toBe('principles of corporate finance')
+  expect(extractBookQuery('is the alchemist available')).toBe('the alchemist')
+  expect(extractBookQuery('looking for books by damodaran')).toBe('damodaran')
+  expect(extractBookQuery('do you have')).toBe('')
+})
+
+test('book search: live availability, not connected, nothing found, catalogue down', async () => {
+  expect((await answer('do you have principles of corporate finance?')).text).toMatch(/can’t look up individual titles yet/)
+
+  koha.search = {
+    status: 'ok',
+    results: [
+      { biblio_id: 101, title: 'Principles of corporate finance', author: 'Brealey, Richard A.', year: 2020, items_total: 2, items_available: 1, opac_url: 'https://opac.example/101' },
+      { biblio_id: 102, title: 'Corporate finance', author: null, year: null, items_total: 1, items_available: 0, opac_url: null },
+    ],
+  }
+  const r = await answer('do you have principles of corporate finance?')
+  expect(koha.lastQuery).toBe('principles of corporate finance')
+  expect(r.text).toMatch(/\*\*Principles of corporate finance\*\* — Brealey, Richard A\. \(2020\): 1 of 2 copies on the shelf · \[open in catalogue\]\(https:\/\/opac\.example\/101\)/)
+  expect(r.text).toMatch(/the only copy is issued or unavailable/)
+
+  koha.search = { status: 'ok', results: [] }
+  expect((await answer('do you have zzz qqq?')).text).toMatch(/couldn’t find \*\*zzz qqq\*\*/)
+
+  koha.searchError = true
+  expect((await answer('do you have principles of corporate finance?')).text).toMatch(/isn’t answering right now/)
 })

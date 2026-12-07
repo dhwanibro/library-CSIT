@@ -32,9 +32,13 @@ import {
   ArrowRightIcon,
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
+  ArrowUturnLeftIcon,
+  ArrowsRightLeftIcon,
+  BookmarkIcon,
 } from '@heroicons/react/24/outline'
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, Tooltip as ChartTooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import libraryService from '../services/libraryService'
+import kohaService from '../services/kohaService'
 import { authService } from '../services/authService'
 import StatTile, { Panel, PanelHeader } from '../components/common/StatTile'
 import { lastIndex, seriesOf, sameMonthLastYear, monthLabel, fmt, pctChange } from '../data/reportHelpers'
@@ -91,6 +95,53 @@ function useLive(fetcher) {
   return [state, load]
 }
 
+// Circulation today, from Koha (A3 · LS-2). Hidden until Koha is connected; never shows made-up zeros.
+function CirculationToday({ circ, coll, onRetry }) {
+  const c = circ.data
+  const k = coll.data
+  const notConnected = (!c || c.status === 'not_configured') && (!k || k.status === 'not_configured')
+  if (notConnected && !circ.error && !coll.error) return null
+  const circOk = c && c.status !== 'not_configured'
+  const waiting = c?.status === 'no_data'
+  const stale = c?.status === 'stale' || k?.status === 'stale'
+  const at = c?.as_of || k?.as_of
+  const tile = { loading: circ.loading && !c, error: circ.error && !c ? circ.error : null, onRetry }
+  const value = (v) => (circOk && !waiting && v != null ? fmt(v) : '—')
+  const showCollection = k && k.status !== 'not_configured'
+  return (
+    <Box>
+      <Flex justify="space-between" align="baseline" mb={3} gap={2} wrap="wrap">
+        <Text fontWeight={600}>Circulation today</Text>
+        <Badge colorScheme={stale || circ.error ? 'orange' : 'gray'} variant="subtle" px={2.5} py={0.5} borderRadius="full" fontWeight={500}>
+          From Koha
+          {waiting ? ' · waiting for the first sync' : ''}
+          {at ? ` · ${stale ? 'last updated' : 'updated'} ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
+        </Badge>
+      </Flex>
+      <Grid templateColumns={{ base: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))', xl: `repeat(${showCollection ? 4 : 3}, minmax(0,1fr))` }} gap={4}>
+        <StatTile label="Issued today" value={value(c?.issued)} icon={ArrowRightEndOnRectangleIcon} hint="Checkouts since opening" {...tile} />
+        <StatTile label="Returned today" value={value(c?.returned)} icon={ArrowUturnLeftIcon} accent="gold" {...tile} />
+        <StatTile label="Renewed today" value={value(c?.renewals)} icon={ArrowsRightLeftIcon} {...tile} />
+        {showCollection && (
+          <StatTile
+            label="On loan now"
+            value={k.on_loan != null ? fmt(k.on_loan) : '—'}
+            icon={BookmarkIcon}
+            accent="gold"
+            hint={k.items != null ? `of ${fmt(k.items)} items · ${fmt(k.titles)} titles` : 'Waiting for the first sync'}
+            loading={coll.loading && !k}
+            error={coll.error && !k ? coll.error : null}
+            onRetry={onRetry}
+          />
+        )}
+      </Grid>
+    </Box>
+  )
+}
+
+const liveShape = PropTypes.shape({ data: PropTypes.object, error: PropTypes.any, loading: PropTypes.bool })
+CirculationToday.propTypes = { circ: liveShape.isRequired, coll: liveShape.isRequired, onRetry: PropTypes.func.isRequired }
+
 function Trend({ value, suffix = 'vs same month last year' }) {
   if (value == null) return null
   const up = value >= 0
@@ -113,6 +164,9 @@ function Overview() {
   const [hourly, loadHourly] = useLive(useCallback(() => libraryService.getHourlyEntries(), []))
   const [peak, loadPeak] = useLive(useCallback(() => libraryService.getPeakHour(), []))
   const [batches, loadBatches] = useLive(useCallback(() => libraryService.getBatchLiveCount(), []))
+  const [circ, loadCirc] = useLive(useCallback(() => kohaService.getCirculationSummary(), []))
+  const [coll, loadColl] = useLive(useCallback(() => kohaService.getCollectionSummary(), []))
+  const loadKoha = useCallback(() => Promise.all([loadCirc(), loadColl()]), [loadCirc, loadColl])
   const [usual, setUsual] = useState(null)
   useEffect(() => {
     loadUsualDay().then(setUsual).catch(() => setUsual(null))
@@ -122,9 +176,9 @@ function Overview() {
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([loadOcc(), loadHourly(), loadPeak(), loadBatches()])
+    await Promise.all([loadOcc(), loadHourly(), loadPeak(), loadBatches(), loadKoha()])
     setRefreshing(false)
-  }, [loadOcc, loadHourly, loadPeak, loadBatches])
+  }, [loadOcc, loadHourly, loadPeak, loadBatches, loadKoha])
 
   useEffect(() => {
     refreshAll()
@@ -363,6 +417,8 @@ function Overview() {
           </Panel>
         
       </Grid>
+
+      <CirculationToday circ={circ} coll={coll} onRetry={loadKoha} />
 
       {/* From the monthly report */}
       <Box>

@@ -1,13 +1,21 @@
 // Tiny, safe markdown renderer for assistant answers: paragraphs, "- " lists, | tables |,
-// **bold**, and auto-linked URLs / emails. No dangerouslySetInnerHTML.
+// **bold**, [label](https://…) links, and auto-linked URLs / emails. No dangerouslySetInnerHTML.
 import PropTypes from 'prop-types'
 import { Box, Link, ListItem, Table, Tbody, Td, Text, Th, Thead, Tr, UnorderedList } from '@chakra-ui/react'
 
-const INLINE = /(\*\*[^*]+\*\*|https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+\.[\w.]+)/g
+const INLINE = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+\.[\w.]+)/g
 
 function Inline({ text }) {
   const parts = String(text).split(INLINE).filter((p) => p !== '')
   return parts.map((p, i) => {
+    const md = p.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/)
+    if (md) {
+      return (
+        <Link key={i} href={md[2]} isExternal color="brand.600" fontWeight={600}>
+          {md[1]}
+        </Link>
+      )
+    }
     if (p.startsWith('**') && p.endsWith('**')) return <b key={i}>{p.slice(2, -2)}</b>
     if (/^https?:\/\//.test(p)) {
       const clean = p.replace(/[.,;]+$/, '')

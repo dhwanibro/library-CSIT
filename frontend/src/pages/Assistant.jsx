@@ -6,6 +6,7 @@ import { FAQ } from '../data/libraryFaq'
 const CAPABILITIES = [
   'Live footfall: people inside now, entries today, peak hour, batches inside',
   'Monthly report: users per day, unique users, items issued, collection by subject',
+  'Catalogue (once Koha is connected): books issued and returned today, whether a title is on the shelf',
   `${FAQ.length} library FAQs: timings, borrowing, e-resources, facilities, rules`,
 ]
 

@@ -196,8 +196,8 @@ describe('API', () => {
     expect(c.body).toEqual({ date: istDateString(), issued: null, returned: null, renewals: null, as_of: null, status: 'not_configured' });
     const s = await get('/api/collection/summary').expect(200);
     expect(s.body).toMatchObject({ titles: null, items: null, status: 'not_configured' });
-    const q = await get('/api/catalogue/search?q=finance').expect(503);
-    expect(q.body.code).toBe('KOHA_NOT_CONFIGURED');
+    const q = await get('/api/catalogue/search?q=finance').expect(200);
+    expect(q.body).toEqual({ query: 'finance', results: [], status: 'not_configured' });
   });
 
   test('configured, synced: real figures', async () => {
