@@ -17,6 +17,7 @@
 import libraryService from '../libraryService'
 import kohaService from '../kohaService'
 import assistantService from '../assistantService'
+import forecastService from '../forecastService'
 import { getReport } from '../../hooks/useMonthlyReport'
 import { FAQ, LIBRARY_LINKS } from '../../data/libraryFaq'
 
@@ -25,6 +26,26 @@ const KOHA_SOURCE = 'Koha library system'
 
 const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : null)
 const kohaSource = (d) => `${KOHA_SOURCE}${d?.as_of ? ` · updated ${timeOf(d.as_of)}` : ''}${d?.status === 'stale' ? ' · may be out of date' : ''}`
+
+ // ---------------------------------------------------------------- forecast helpers
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const istToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+const plusDays = (ymd, n) => {
+  const d = new Date(`${ymd}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+const niceDay = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short' })
+
+/** The day a question is about: today, tomorrow, or the next named weekday; null if none. */
+export function forecastDate(t, today = istToday()) {
+  if (/\btoday\b|\blater\b|\btonight\b|this (evening|afternoon)/.test(t)) return today
+  if (/\btomorrow\b/.test(t)) return plusDays(today, 1)
+  const idx = DAY_NAMES.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t))
+  if (idx === -1) return null
+  const now = new Date(`${today}T00:00:00Z`).getUTCDay()
+  return plusDays(today, (idx - now + 7) % 7 || 7)
+}
 
 // "do you have Principles of corporate finance?" → "Principles of corporate finance"
 export function extractBookQuery(text) {
@@ -174,9 +195,38 @@ const INTENTS = [
     test: (t) => /^(help|what can you do|what do you know|options|menu)\b/.test(t),
     run: () =>
       reply(
-        'Here’s what I can help with:\n- **Live numbers** — people inside now, today’s entries, peak hour, batches inside\n- **Monthly report** — users per day, unique visitors, items issued, collection size, books by subject\n- **Catalogue** — books issued and returned today, and whether a title is on the shelf (once Koha is connected)\n- **Library FAQs** — timings, borrowing limits, registration, e-resources, facilities and rules',
+        'Here’s what I can help with:\n- **Live numbers** — people inside now, today’s entries, peak hour, batches inside\n- **Monthly report** — users per day, unique visitors, items issued, collection size, books by subject\n- **Forecast** — how busy the library will be tomorrow or next week, and the quietest times\n- **Catalogue** — books issued and returned today, and whether a title is on the shelf (once Koha is connected)\n- **Library FAQs** — timings, borrowing limits, registration, e-resources, facilities and rules',
         { kind: 'help' },
       ),
+  },
+  {
+    id: 'forecast',
+    test: (t) =>
+      !/\b(yesterday|last (week|month)|was it)\b/.test(t) &&
+      (/(forecast|predict|projection)/.test(t) ||
+        (/(tomorrow|next week|this week|coming (days|week)|will (it|the library) be|going to be|expected|best time|good time|\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)/.test(t) &&
+          /(busy|crowd|crowded|footfall|visitors|people|quiet|empty|full|best time|good time|forecast|expected)/.test(t))),
+    run: async (t) => {
+      const date = forecastDate(t)
+      const wantsHours = /(best time|good time|what time|when|hour|quiet|quietest|peak|busiest time|rush)/.test(t)
+      const source = 'Forecast from gate history · see the Forecast page for details'
+      if (wantsHours || date) {
+        const target = date || plusDays(istToday(), 1)
+        const h = await forecastService.getHourly(target)
+        if (h.status !== 'ok') return reply(`I can’t forecast ${niceDay(target)} yet. ${h.message || ''}`.trim(), { source })
+        if (!h.hours.length) return reply(`The library usually looks closed on ${h.weekday}s.`, { source })
+        const lines = [`**${niceDay(target)}**, based on the last ${h.based_on_dates.length} ${h.weekday}s:`]
+        if (h.peak) lines.push(`- Busiest around **${h.peak.hour_label}**: about **${fmt(h.peak.expected_inside)}** people inside (${h.peak.percent_of_capacity}% of seats)`)
+        if (h.quietest.length) lines.push(`- Quietest daytime hours: **${h.quietest.map((x) => x.hour_label).join(', ')}**`)
+        return reply(lines.join('\n'), { source })
+      }
+      const d = await forecastService.getDaily(7)
+      if (d.status !== 'ok') return reply(`I can’t make a forecast yet. ${d.message || ''}`.trim(), { source })
+      const rows = d.days.map((x) =>
+        `- ${niceDay(x.date)}: ${x.likely_closed ? 'likely closed' : x.expected_visitors == null ? 'not enough history' : `about **${fmt(x.expected_visitors)}** visitors (${fmt(x.low)}–${fmt(x.high)})`}`)
+      const acc = d.accuracy?.typical_error_percent != null ? `\n\nRecent forecasts were usually within ±${d.accuracy.typical_error_percent}%.` : ''
+      return reply(`Expected visitors over the next 7 days:\n${rows.join('\n')}${acc}`, { source })
+    },
   },
   {
     id: 'live-peak',

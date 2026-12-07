@@ -7,6 +7,7 @@ Live and historical footfall analytics for the FLAME University library, built f
 - **Monthly report**: the librarian's monthly figures, stored in the database and served at `/api/reports/monthly`.
 - **Reports**: Excel (full and summary) and a visual PDF, with an on-screen preview first.
 - **Circulation and catalogue (Koha)**: books issued, returned and renewed today, collection size, and book search with copies on the shelf. Shown once Koha is connected; see [KOHA_SETUP.md](KOHA_SETUP.md).
+- **Forecast**: expected visitors for the next two weeks (with a likely range and measured accuracy) and hour by hour for any of those days, learned from the gate history. Needs at least 21 days of history; until then it says so.
 - **People lookup (admins only)**: find a student, faculty or staff member by name, ID or email and see their visits: inside now, totals, the last 12 months and recent visits. Every search and view is recorded.
 - **Library assistant**: runs in the browser and answers from the FAQ, the monthly report, the live API and the catalogue. With an optional free Gemini API key, questions the FAQ can't answer go to Gemini (server-side, never with names or IDs).
 
@@ -157,6 +158,7 @@ All `/api/library/*` and `/api/reports/*` routes need a valid access token. Quer
 | Historical | `footfall-data`, `footfall-filtered`, `footfall-summary`, `hourly-pattern`, `top-users`, `batch-comparison`, `weekly-pattern`, `monthly-trend`, `duration-breakdown`, `batch-distribution`, `occupancy-rate`, `peak-day`, `capacity-utilization` |
 | Reports | `GET /api/library/report-preview`, `generate-excel-full`, `generate-excel-summary`, `generate-pdf-visual`, `POST generate-dashboard-pdf`, `GET /api/reports/monthly?from=YYYY-MM&to=YYYY-MM` |
 | Access log | `GET` and `POST /api/library/database-access` |
+| Forecast | `GET /api/forecast/daily?days=` (1–28), `GET /api/forecast/hourly?date=` (today to 4 weeks ahead); `status: insufficient_history` until there are 3 of each weekday |
 | People (admins) | `GET /api/people/search?q=&type=&batch=&limit=`, `GET /api/people/:code` |
 | Assistant | `GET /api/assistant/status`, `POST /api/assistant/ask` (Gemini; 503 `AI_NOT_CONFIGURED` without a key) |
 | Koha | `GET /api/circulation/summary?date=`, `GET /api/collection/summary`, `GET /api/catalogue/search?q=` (each answers `status: not_configured` until Koha is set up) |

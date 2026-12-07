@@ -16,6 +16,7 @@ const Assistant = lazy(() => import('./pages/Assistant'))
 const Resources = lazy(() => import('./pages/Resources'))
 const CreateAccount = lazy(() => import('./pages/CreateAccount'))
 const People = lazy(() => import('./pages/People'))
+const Forecast = lazy(() => import('./pages/Forecast'))
 
 const LoadingFallback = () => (
   <Center h="60vh">
@@ -48,6 +49,7 @@ function App() {
                 <Route path="/" element={<Overview />} />
                 <Route path="/live" element={<LiveData />} />
                 <Route path="/footfall" element={<FootfallDashboard />} />
+                <Route path="/forecast" element={<Forecast />} />
                 <Route path="/reports" element={<MonthlyReport />} />
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/resources" element={<Resources />} />

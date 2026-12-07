@@ -7,6 +7,7 @@ import {
   BookOpenIcon,
   UserPlusIcon,
   MagnifyingGlassIcon,
+  PresentationChartLineIcon,
 } from '@heroicons/react/24/outline'
 
 export const ALL_ROLES = ['admin', 'user', 'Council', 'AdminLite']
@@ -18,6 +19,7 @@ export const NAV_SECTIONS = [
       { name: 'Overview', href: '/', icon: Squares2X2Icon, description: 'Today at a glance' },
       { name: 'Live now', href: '/live', icon: SignalIcon, description: 'Who is in the library right now' },
       { name: 'Footfall analytics', href: '/footfall', icon: ChartBarIcon, description: 'Trends, filters and reports' },
+      { name: 'Forecast', href: '/forecast', icon: PresentationChartLineIcon, description: 'Expected visitors in the coming days' },
       { name: 'Monthly report', href: '/reports', icon: DocumentChartBarIcon, description: 'Collection and usage, month by month' },
     ],
   },

@@ -48,16 +48,29 @@ vi.mock('../assistantService', () => ({
   },
 }))
 
+// Forecasts, switchable per test
+let fc = {}
+vi.mock('../forecastService', () => ({
+  default: {
+    getDaily: async () => fc.daily ?? { status: 'insufficient_history', message: 'Forecasts need at least 21 days of gate history; there are 1.', days: [] },
+    getHourly: async (date) => {
+      fc.hourlyDate = date
+      return fc.hourly ?? { status: 'insufficient_history', message: 'Forecasts need at least 21 days of gate history; there are 1.', hours: [] }
+    },
+  },
+}))
+
 // plain function (not vi.fn) so a deliberately rejected promise isn't reported by the mock tracker
 let reportImpl = async () => report
 vi.mock('../../hooks/useMonthlyReport', () => ({ getReport: () => reportImpl() }))
 
-const { answer, extractBookQuery, resetAiAvailability } = await import('./engine')
+const { answer, extractBookQuery, resetAiAvailability, forecastDate } = await import('./engine')
 
 beforeEach(() => {
   reportImpl = async () => report
   koha = {}
   ai = {}
+  fc = {}
   resetAiAvailability()
 })
 
@@ -163,4 +176,42 @@ test('Gemini off or failing → the usual "not sure" answer; off is remembered',
   expect((await answer('who won the hockey match')).kind).toBe('fallback')
   expect((await answer('who won the chess match')).kind).toBe('fallback')
   expect(ai.calls).toBe(3) // busy is temporary, so it keeps trying
+})
+
+test('forecastDate: today, tomorrow, the next named weekday', () => {
+  // 2026-12-07 is a Monday
+  expect(forecastDate('how busy later today', '2026-12-07')).toBe('2026-12-07')
+  expect(forecastDate('busy tomorrow?', '2026-12-07')).toBe('2026-12-08')
+  expect(forecastDate('how crowded on friday', '2026-12-07')).toBe('2026-12-11')
+  expect(forecastDate('busy on monday', '2026-12-07')).toBe('2026-12-14')
+  expect(forecastDate('next week', '2026-12-07')).toBeNull()
+})
+
+test('forecast questions: honest when there is no history, real figures when there is', async () => {
+  const none = await answer('How busy will the library be tomorrow?')
+  expect(none.text).toMatch(/can’t forecast .* yet\. Forecasts need at least 21 days/)
+
+  fc.hourly = {
+    status: 'ok', weekday: 'Tuesday', based_on_dates: ['a', 'b', 'c', 'd'], hours: [{ hour: 14 }],
+    peak: { hour_label: '2 PM', expected_inside: 120, percent_of_capacity: 28 }, quietest: [{ hour_label: '9 AM' }, { hour_label: '9 PM' }],
+  }
+  const h = await answer('what is the best time to visit tomorrow?')
+  expect(h.text).toMatch(/Busiest around \*\*2 PM\*\*: about \*\*120\*\* people inside \(28% of seats\)/)
+  expect(h.text).toMatch(/Quietest daytime hours: \*\*9 AM, 9 PM\*\*/)
+
+  fc.daily = {
+    status: 'ok', accuracy: { typical_error_percent: 12 },
+    days: [
+      { date: '2026-12-07', expected_visitors: 400, low: 350, high: 450, likely_closed: false },
+      { date: '2026-12-08', expected_visitors: null, likely_closed: null },
+      { date: '2026-12-13', expected_visitors: 0, likely_closed: true },
+    ],
+  }
+  const d = await answer('forecast for next week')
+  expect(d.text).toMatch(/about \*\*400\*\* visitors \(350–450\)/)
+  expect(d.text).toMatch(/not enough history/)
+  expect(d.text).toMatch(/likely closed/)
+  expect(d.text).toMatch(/within ±12%/)
+  // past questions are not forecasts
+  expect((await answer('how busy was it yesterday')).source || '').not.toMatch(/Forecast/)
 })

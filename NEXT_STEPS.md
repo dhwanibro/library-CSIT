@@ -66,6 +66,15 @@ Ready on a branch, but not yet deployed:
 - **Only counts are copied** from Koha, never patron data. Until it's connected, the section stays hidden and the assistant says the catalogue isn't connected yet.
 - Setup for the library and IT is in **KOHA_SETUP.md**, including a `koha:check` command that tests each setting.
 
+### Forecast
+- A **Forecast** page shows:
+  - expected visitors for the next 14 days, with a likely range
+  - the hour-by-hour crowd for any of those days: the busiest hour and the quietest daytime hours
+  - a badge with how accurate recent forecasts were, checked against what really happened
+- The assistant answers "how busy will it be tomorrow?" and "best time to visit on Friday?".
+- **It needs at least 21 days of gate history**, three of each weekday. Until then it shows how much history there is instead of guessing. Importing past data (step 5) makes it work right away.
+- It doesn't know about holidays, exams or term breaks, so it says so on the page.
+
 ### People lookup (admins only)
 - Search students, faculty and staff by name, ID or email. Open a person to see:
   - whether they're in the library now
@@ -181,10 +190,16 @@ Ready on a branch, but not yet deployed:
 
 **Done when:** the Assistant page shows "Gemini AI · free tier".
 
-### Step 5 · Bring in past footfall data
-**Who:** project team
-- **Option A (preferred, if eSSL keeps history):**
-  `uv run python backend/sync/historical_backfill.py --from <first day wanted> --to <yesterday>`
+### Step 5 · Bring in past footfall data (needed for Footfall analytics before Dec 2026, and for forecasts)
+**Who:** project team, on the server
+- **Option A (preferred, if eSSL keeps history):** import **one month at a time**, newest first. Each run loads the whole range into memory. Re-running is safe, because rows already copied are skipped:
+  ```bash
+  cd ~/library-CSIT/backend
+  uv run python sync/historical_backfill.py --from 2026-11-01 --to 2026-12-05 --yes
+  uv run python sync/historical_backfill.py --from 2026-10-01 --to 2026-10-31 --yes
+  # …and so on, as far back as wanted
+  ```
+  Watch the server while it runs (`uptime`, `pm2 logs library-sync`).
 - **Option B:** copy the old MySQL tables across. The steps are in PROJECT_CHANGES_AND_INTEGRATION.md, section 7.1, step 7.
 
 **Done when:** the Footfall analytics page shows past months.
